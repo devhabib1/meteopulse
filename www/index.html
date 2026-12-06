@@ -5,84 +5,98 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MeteoPulse Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #0A192F; color: #F8FAFC; }
+    body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #071120; color: #F1F5F9; }
     .tabular { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .leaflet-container { background: #0B172A; }
+    .map-dark-tiles .leaflet-tile-pane { filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%) saturate(85%); }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col selection:bg-[#00A8E8]/30">
 
-  <!-- HEADER -->
-  <header class="sticky top-0 z-50 bg-[#0A192F] border-b border-slate-800 shadow-lg">
-    <div class="max-w-6xl mx-auto px-3 py-2 flex flex-wrap items-center gap-2 justify-between">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-[#00A8E8] flex items-center justify-center font-black text-white">M</div>
-        <div>
-          <div class="font-extrabold text-base leading-none">meteo<span class="text-[#38BDF8]">pulse</span></div>
-          <div id="apiStatus" class="text-[10px] text-emerald-400">Open-Meteo Live</div>
+  <!-- CLEAN COMPACT HEADER -->
+  <header class="sticky top-0 z-50 bg-[#0A192F]/95 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-5xl mx-auto px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#00A8E8] to-blue-600 flex items-center justify-center font-black text-white shadow-md shadow-[#00A8E8]/20">M</div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-base tracking-tight">meteo<span class="text-[#38BDF8]">pulse</span></div>
+          <div id="apiStatus" class="text-[10px] text-emerald-400 font-medium">● Live</div>
         </div>
       </div>
 
       <!-- Search -->
-      <div class="relative flex-1 min-w-[170px] max-w-sm">
+      <div class="relative flex-1 min-w-[160px] max-w-xs">
         <input id="searchInput" type="text"
-          class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg bg-[#112240] border border-slate-700 text-white outline-none focus:border-[#00A8E8]" />
-        <div id="searchResults" class="hidden absolute left-0 right-0 mt-1 bg-[#112240] border border-slate-700 rounded-lg shadow-2xl max-h-60 overflow-y-auto z-50"></div>
+          class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-[#112240] border border-slate-700/80 text-white placeholder-slate-400 outline-none focus:border-[#00A8E8]" />
+        <div id="searchResults" class="hidden absolute left-0 right-0 mt-1.5 bg-[#112240] border border-slate-700 rounded-xl shadow-2xl max-h-60 overflow-y-auto z-50"></div>
       </div>
 
-      <!-- World Cities Menu + Units + Lang -->
-      <div class="flex items-center gap-1.5 text-xs flex-wrap">
-        <select id="worldSelect" class="bg-[#112240] border border-slate-700 rounded px-2 py-1 text-slate-200 max-w-[140px]">
-        </select>
-        <select id="unitTemp" class="bg-[#112240] border border-slate-700 rounded px-1.5 py-1">
+      <!-- Controls -->
+      <div class="flex items-center gap-1.5 text-xs">
+        <select id="unitTemp" class="bg-[#112240] border border-slate-700/80 rounded-lg px-2 py-1.5 font-semibold">
           <option value="C">°C</option><option value="F">°F</option>
         </select>
-        <select id="unitWind" class="bg-[#112240] border border-slate-700 rounded px-1.5 py-1">
+        <select id="unitWind" class="bg-[#112240] border border-slate-700/80 rounded-lg px-2 py-1.5 font-semibold">
           <option value="kmh">km/h</option><option value="ms">m/s</option><option value="kt">kt</option>
         </select>
-        <select id="langSelect" class="bg-[#00A8E8]/20 border border-[#00A8E8] text-[#38BDF8] font-bold rounded px-2 py-1">
+        <select id="langSelect" class="bg-[#00A8E8]/15 border border-[#00A8E8]/60 text-[#38BDF8] font-bold rounded-lg px-2 py-1.5">
           <option value="fr">FR</option>
           <option value="en">EN</option>
-          <option value="ar">AR العربية</option>
+          <option value="ar">AR</option>
         </select>
       </div>
     </div>
 
-    <!-- TUNISIA MAIN CITIES BAR -->
-    <div id="favBar" class="bg-[#112240] border-t border-slate-800 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto text-xs"></div>
+    <!-- CITIES STRIP: TUNISIA + WORLD DROPDOWN -->
+    <div class="border-t border-slate-800/70 bg-[#0D1E38]">
+      <div class="max-w-5xl mx-auto px-3.5 py-2 flex items-center gap-2">
+        <select id="worldSelect" class="bg-[#112240] border border-slate-700 rounded-full px-3 py-1 text-xs font-semibold text-slate-200 shrink-0 max-w-[140px]"></select>
+        <div id="favBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs"></div>
+      </div>
+    </div>
 
     <!-- NAVIGATION TABS -->
-    <nav id="mainNav" class="flex items-center gap-1 px-3 overflow-x-auto border-t border-slate-800 text-xs font-bold"></nav>
+    <nav id="mainNav" class="max-w-5xl mx-auto px-3.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-slate-800/60 py-1.5 text-xs font-semibold"></nav>
   </header>
 
-  <!-- MAIN -->
-  <main class="flex-1 max-w-6xl w-full mx-auto p-3 space-y-4">
-    <section id="heroCard" class="rounded-2xl bg-gradient-to-r from-[#112240] to-[#172A46] border border-slate-700 p-4 flex flex-wrap items-center justify-between gap-4"></section>
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 py-4 space-y-5">
+    <!-- BREATHABLE HERO -->
+    <section id="heroCard" class="rounded-2xl bg-gradient-to-br from-[#112240] via-[#13294B] to-[#0E203C] border border-slate-700/70 p-5 shadow-xl"></section>
 
+    <!-- PANELS -->
     <section id="panel-weather" class="tab-panel space-y-4"></section>
     <section id="panel-meteogram" class="tab-panel hidden"></section>
     <section id="panel-multimodel" class="tab-panel hidden"></section>
 
-    <!-- MAPS & RADAR -->
-    <section id="panel-map" class="tab-panel hidden">
-      <div class="relative rounded-xl overflow-hidden border border-slate-700 h-[520px] bg-[#071324]" dir="ltr">
-        <div id="mlMap" class="w-full h-full"></div>
-        <canvas id="fxCanvas" class="absolute inset-0 pointer-events-none z-10"></canvas>
+    <!-- MAP PANEL (ZERO OVERLAP) -->
+    <section id="panel-map" class="tab-panel hidden space-y-3">
+      <!-- Layer Selector ABOVE map -->
+      <div id="layerMenu" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs"></div>
 
-        <!-- Layer Selector -->
-        <div id="layerMenu" class="absolute top-2 right-2 z-20 w-44 bg-[#0A192F]/90 border border-slate-700 rounded-xl p-1.5 flex flex-col gap-1 text-xs shadow-xl"></div>
+      <!-- Optional Wind Altitude Sub-bar -->
+      <div id="windAltBar" class="hidden items-center gap-2 text-xs bg-[#112240] border border-slate-800 rounded-xl px-3 py-2"></div>
 
-        <!-- Click Probe -->
-        <div id="mapProbe" class="absolute top-2 left-2 z-20 max-w-[230px] bg-[#0A192F]/90 border border-slate-700 rounded-xl px-3 py-2 text-[11px] tabular shadow-xl"></div>
+      <!-- Unobstructed Map Box -->
+      <div id="mapWrap" class="relative rounded-2xl overflow-hidden border border-slate-700/80 h-[430px] sm:h-[500px] bg-[#0B172A] shadow-xl map-dark-tiles" dir="ltr">
+        <div id="leafMap" class="w-full h-full z-0"></div>
+        <canvas id="fxCanvas" class="absolute inset-0 pointer-events-none z-[450]"></canvas>
+        <div id="mapLegend" class="absolute bottom-2 right-2 z-[500] bg-[#0A192F]/85 backdrop-blur px-2.5 py-1 rounded-lg border border-slate-700 text-[10px] font-mono text-slate-200"></div>
+      </div>
 
-        <!-- Timeline -->
-        <div class="absolute bottom-2 left-2 right-2 z-20 bg-[#0A192F]/90 border border-slate-700 rounded-xl px-3 py-2 flex items-center gap-2.5 text-xs shadow-xl">
-          <button id="playBtn" onclick="togglePlay()" class="w-7 h-7 rounded-lg bg-[#00A8E8] text-white font-bold shrink-0">▶</button>
-          <input id="timeSlider" type="range" min="0" max="71" value="0" class="flex-1 accent-[#00A8E8]" oninput="setMapTime(this.value)" />
-          <span id="timeLabel" class="font-mono text-[11px] text-[#38BDF8] shrink-0">--</span>
+      <!-- Timeline & Probe BELOW map -->
+      <div class="rounded-xl bg-[#112240] border border-slate-800 p-3 space-y-2.5">
+        <div class="flex items-center gap-3 text-xs">
+          <button id="playBtn" onclick="togglePlay()" class="w-8 h-8 rounded-lg bg-[#00A8E8] text-white font-bold shrink-0 flex items-center justify-center">▶</button>
+          <input id="timeSlider" type="range" min="0" max="47" value="0" class="flex-1 accent-[#00A8E8]" oninput="setMapTime(this.value)" />
+          <span id="timeLabel" class="font-mono text-xs text-[#38BDF8] shrink-0 tabular">--</span>
         </div>
+        <div id="mapProbe" class="text-xs text-slate-300 border-t border-slate-800 pt-2 tabular"></div>
       </div>
     </section>
 
@@ -91,100 +105,96 @@
 
 <script>
 const TN_CITIES = [
-  { name: { fr: 'Tunis', en: 'Tunis', ar: 'تونس' }, lat: 36.8065, lon: 10.1815, alt: 15 },
-  { name: { fr: 'Sfax', en: 'Sfax', ar: 'صفاقس' }, lat: 34.7406, lon: 10.7603, alt: 20 },
-  { name: { fr: 'Sousse', en: 'Sousse', ar: 'سوسة' }, lat: 35.8256, lon: 10.6369, alt: 12 },
-  { name: { fr: 'Bizerte', en: 'Bizerte', ar: 'بنزرت' }, lat: 37.2744, lon: 9.8739, alt: 10 },
-  { name: { fr: 'Gabès', en: 'Gabes', ar: 'قابس' }, lat: 33.8815, lon: 10.0982, alt: 12 },
-  { name: { fr: 'Kairouan', en: 'Kairouan', ar: 'القيروان' }, lat: 35.6781, lon: 10.0963, alt: 65 },
-  { name: { fr: 'Tozeur', en: 'Tozeur', ar: 'توزر' }, lat: 33.9197, lon: 8.1335, alt: 45 },
-  { name: { fr: 'Djerba', en: 'Djerba', ar: 'جربة' }, lat: 33.8076, lon: 10.8451, alt: 10 },
-  { name: { fr: 'Monastir', en: 'Monastir', ar: 'المنستير' }, lat: 35.7643, lon: 10.8113, alt: 15 },
-  { name: { fr: 'Nabeul', en: 'Nabeul', ar: 'نابل' }, lat: 36.4561, lon: 10.7376, alt: 18 },
-  { name: { fr: 'Tabarka', en: 'Tabarka', ar: 'طبرقة' }, lat: 36.9544, lon: 8.7580, alt: 25 }
+  { name: { fr: 'Tunis', en: 'Tunis', ar: 'تونس' }, lat: 36.8065, lon: 10.1815 },
+  { name: { fr: 'Sfax', en: 'Sfax', ar: 'صفاقس' }, lat: 34.7406, lon: 10.7603 },
+  { name: { fr: 'Sousse', en: 'Sousse', ar: 'سوسة' }, lat: 35.8256, lon: 10.6369 },
+  { name: { fr: 'Bizerte', en: 'Bizerte', ar: 'بنزرت' }, lat: 37.2744, lon: 9.8739 },
+  { name: { fr: 'Gabès', en: 'Gabes', ar: 'قابس' }, lat: 33.8815, lon: 10.0982 },
+  { name: { fr: 'Kairouan', en: 'Kairouan', ar: 'القيروان' }, lat: 35.6781, lon: 10.0963 },
+  { name: { fr: 'Tozeur', en: 'Tozeur', ar: 'توزر' }, lat: 33.9197, lon: 8.1335 },
+  { name: { fr: 'Djerba', en: 'Djerba', ar: 'جربة' }, lat: 33.8076, lon: 10.8451 },
+  { name: { fr: 'Monastir', en: 'Monastir', ar: 'المنستير' }, lat: 35.7643, lon: 10.8113 },
+  { name: { fr: 'Nabeul', en: 'Nabeul', ar: 'نابل' }, lat: 36.4561, lon: 10.7376 },
+  { name: { fr: 'Tabarka', en: 'Tabarka', ar: 'طبرقة' }, lat: 36.9544, lon: 8.7580 }
 ];
 
 const WORLD_CITIES = [
-  { name: { fr: 'Paris', en: 'Paris', ar: 'باريس' }, lat: 48.8534, lon: 2.3488, alt: 35 },
-  { name: { fr: 'Londres', en: 'London', ar: 'لندن' }, lat: 51.5074, lon: -0.1278, alt: 15 },
-  { name: { fr: 'Rome', en: 'Rome', ar: 'روما' }, lat: 41.9028, lon: 12.4964, alt: 21 },
-  { name: { fr: 'Madrid', en: 'Madrid', ar: 'مدريد' }, lat: 40.4168, lon: -3.7038, alt: 650 },
-  { name: { fr: 'Istanbul', en: 'Istanbul', ar: 'إسطنبول' }, lat: 41.0082, lon: 28.9784, alt: 40 },
-  { name: { fr: 'Le Caire', en: 'Cairo', ar: 'القاهرة' }, lat: 30.0444, lon: 31.2357, alt: 25 },
-  { name: { fr: 'Dubaï', en: 'Dubai', ar: 'دبي' }, lat: 25.2048, lon: 55.2708, alt: 5 },
-  { name: { fr: 'Alger', en: 'Algiers', ar: 'الجزائر' }, lat: 36.7538, lon: 3.0588, alt: 50 },
-  { name: { fr: 'Casablanca', en: 'Casablanca', ar: 'الدار البيضاء' }, lat: 33.5731, lon: -7.5898, alt: 25 },
-  { name: { fr: 'New York', en: 'New York', ar: 'نيويورك' }, lat: 40.7128, lon: -74.006, alt: 10 },
-  { name: { fr: 'Tokyo', en: 'Tokyo', ar: 'طوكيو' }, lat: 35.6762, lon: 139.6503, alt: 40 }
+  { name: { fr: 'Paris', en: 'Paris', ar: 'باريس' }, lat: 48.8534, lon: 2.3488 },
+  { name: { fr: 'Londres', en: 'London', ar: 'لندن' }, lat: 51.5074, lon: -0.1278 },
+  { name: { fr: 'Rome', en: 'Rome', ar: 'روما' }, lat: 41.9028, lon: 12.4964 },
+  { name: { fr: 'Madrid', en: 'Madrid', ar: 'مدريد' }, lat: 40.4168, lon: -3.7038 },
+  { name: { fr: 'Istanbul', en: 'Istanbul', ar: 'إسطنبول' }, lat: 41.0082, lon: 28.9784 },
+  { name: { fr: 'Le Caire', en: 'Cairo', ar: 'القاهرة' }, lat: 30.0444, lon: 31.2357 },
+  { name: { fr: 'Dubaï', en: 'Dubai', ar: 'دبي' }, lat: 25.2048, lon: 55.2708 },
+  { name: { fr: 'Alger', en: 'Algiers', ar: 'الجزائر' }, lat: 36.7538, lon: 3.0588 },
+  { name: { fr: 'Casablanca', en: 'Casablanca', ar: 'الدار البيضاء' }, lat: 33.5731, lon: -7.5898 },
+  { name: { fr: 'New York', en: 'New York', ar: 'نيويورك' }, lat: 40.7128, lon: -74.006 },
+  { name: { fr: 'Tokyo', en: 'Tokyo', ar: 'طوكيو' }, lat: 35.6762, lon: 139.6503 }
 ];
 
 const I18N = {
   fr: {
-    search: 'Chercher ville ou GPS (ex: 36.8, 10.1)...',
-    world: '🌍 Villes du monde',
-    tabs: { weather: 'Météo 7j/14j', meteogram: 'Météogramme', multimodel: 'MultiModel', map: 'Cartes & Radar', tech: 'Aviation & Agri' },
-    feels: 'Ressenti', wind: 'Vent / Raf.', press: 'Pression / HR', aqi: "Qualité d'air",
-    forecast: 'Prévisions', days: 'jours & Prédictibilité', today: "Aujourd'hui", tomorrow: 'Demain',
-    hourly3: 'Détail 3h', hour: 'Heure', sky: 'Ciel', temp: 'Temp', rain: 'Pluie', windCol: 'Vent', clouds: 'Nuages',
-    metTitle: 'Météogramme 72h (Température rouge + Pluie bleue)',
+    search: 'Rechercher une ville...', world: '🌍 Monde',
+    tabs: { weather: 'Météo', meteogram: 'Graphique', multimodel: 'Modèles', map: 'Cartes', tech: 'Technique' },
+    feels: 'Ressenti', wind: 'Vent', hum: 'Humidité', press: 'Pression',
+    forecast: 'Prévisions', today: "Aujourd'hui", tomorrow: 'Demain',
+    hourly3: 'Détail toutes les 3h', hour: 'Heure', temp: 'Temp', rain: 'Pluie', windCol: 'Vent', clouds: 'Nuages',
+    metTitle: 'Météogramme 72h (Température & Précipitations)',
     mmTitle: 'Comparaison MultiModel (ECMWF · GFS · ICON · GEM)',
-    probeHint: 'Touchez la carte pour voir les valeurs exactes au point cliqué.',
-    layers: { wind: 'Vent animé', radar: 'Radar Pluie', temp: 'Température', sat: 'Satellite HR', clouds: 'Nuages / Brouillard', press: 'Pression Isobares', aqi: "Qualité de l'air" },
-    vis: 'Visibilité', soilT: 'Temp. Sol 0cm', soilM: 'Humidité Sol', et0: 'ET0 / UV Max', metar: 'METAR Synthétique'
+    probeHint: 'Touchez un point sur la carte pour voir les valeurs exactes.',
+    layers: { temp: '🌡️ Température', clouds: '☁️ Nuages', wind: '💨 Vent animé', radar: '🌧️ Pluie / Radar', press: '🌀 Pression', sat: '🛰️ Satellite' },
+    altLabel: 'Altitude vent :', vis: 'Visibilité', soilT: 'Temp. Sol', soilM: 'Humidité Sol', et0: 'ET0 / UV', metar: 'METAR Synthétique'
   },
   en: {
-    search: 'Search city or GPS (e.g. 36.8, 10.1)...',
-    world: '🌍 World Cities',
-    tabs: { weather: '7d/14d Weather', meteogram: 'Meteogram', multimodel: 'MultiModel', map: 'Maps & Radar', tech: 'Aviation & Agri' },
-    feels: 'Feels like', wind: 'Wind / Gusts', press: 'Pressure / RH', aqi: 'Air Quality',
-    forecast: 'Forecast', days: 'days & Predictability', today: 'Today', tomorrow: 'Tomorrow',
-    hourly3: '3h Detail', hour: 'Time', sky: 'Sky', temp: 'Temp', rain: 'Rain', windCol: 'Wind', clouds: 'Clouds',
-    metTitle: '72h Meteogram (Red Temp + Blue Rain)',
+    search: 'Search city...', world: '🌍 World',
+    tabs: { weather: 'Weather', meteogram: 'Chart', multimodel: 'Models', map: 'Maps', tech: 'Technical' },
+    feels: 'Feels like', wind: 'Wind', hum: 'Humidity', press: 'Pressure',
+    forecast: 'Forecast', today: 'Today', tomorrow: 'Tomorrow',
+    hourly3: '3-hour breakdown', hour: 'Time', temp: 'Temp', rain: 'Rain', windCol: 'Wind', clouds: 'Clouds',
+    metTitle: '72h Meteogram (Temperature & Precipitation)',
     mmTitle: 'MultiModel Comparison (ECMWF · GFS · ICON · GEM)',
-    probeHint: 'Tap anywhere on the map to probe exact atmospheric values.',
-    layers: { wind: 'Wind Particles', radar: 'Live Rain Radar', temp: 'Temperature', sat: 'HR Satellite', clouds: 'Clouds & Fog', press: 'Pressure Isobars', aqi: 'Air Quality' },
-    vis: 'Visibility', soilT: 'Soil Temp 0cm', soilM: 'Soil Moisture', et0: 'ET0 / Max UV', metar: 'Synthetic METAR'
+    probeHint: 'Tap anywhere on the map to read exact conditions.',
+    layers: { temp: '🌡️ Temperature', clouds: '☁️ Clouds', wind: '💨 Wind Stream', radar: '🌧️ Rain / Radar', press: '🌀 Pressure', sat: '🛰️ Satellite' },
+    altLabel: 'Wind level:', vis: 'Visibility', soilT: 'Soil Temp', soilM: 'Soil Moisture', et0: 'ET0 / UV', metar: 'Synthetic METAR'
   },
   ar: {
-    search: 'ابحث عن مدينة أو إحداثيات (36.8, 10.1)...',
-    world: '🌍 مدن العالم',
-    tabs: { weather: 'الطقس 7/14 يوم', meteogram: 'المخطط البياني', multimodel: 'مقارنة النماذج', map: 'الخرائط والرادار', tech: 'الطيران والزراعة' },
-    feels: 'الإحساس', wind: 'الرياح', press: 'الضغط / الرطوبة', aqi: 'جودة الهواء',
-    forecast: 'توقعات', days: 'أيام ومؤشر الدقة', today: 'اليوم', tomorrow: 'غدا',
-    hourly3: 'تفاصيل كل 3 ساعات', hour: 'الساعة', sky: 'السماء', temp: 'الحرارة', rain: 'الأمطار', windCol: 'الرياح', clouds: 'السحب',
-    metTitle: 'مخطط 72 ساعة (الحرارة بالأحمر + الأمطار بالأزرق)',
-    mmTitle: 'مقارنة النماذج العددية (ECMWF · GFS · ICON · GEM)',
-    probeHint: 'اضغط على أي مكان في الخريطة لعرض القيم الدقيقة.',
-    layers: { wind: 'حركة الرياح', radar: 'رادار الأمطار', temp: 'درجة الحرارة', sat: 'الأقمار الصناعية', clouds: 'السحب والضباب', press: 'خطوط الضغط', aqi: 'جودة الهواء' },
-    vis: 'الرؤية', soilT: 'حرارة التربة', soilM: 'رطوبة التربة', et0: 'التبخر / الأشعة', metar: 'تقرير الطيران METAR'
+    search: 'ابحث عن مدينة...', world: '🌍 العالم',
+    tabs: { weather: 'الطقس', meteogram: 'المخطط', multimodel: 'النماذج', map: 'الخرائط', tech: 'تقني' },
+    feels: 'الإحساس', wind: 'الرياح', hum: 'الرطوبة', press: 'الضغط',
+    forecast: 'توقعات', today: 'اليوم', tomorrow: 'غدا',
+    hourly3: 'تفاصيل كل 3 ساعات', hour: 'الساعة', temp: 'الحرارة', rain: 'الأمطار', windCol: 'الرياح', clouds: 'السحب',
+    metTitle: 'مخطط 72 ساعة (الحرارة والأمطار)',
+    mmTitle: 'مقارنة النماذج (ECMWF · GFS · ICON · GEM)',
+    probeHint: 'اضغط على الخريطة لعرض القيم الدقيقة.',
+    layers: { temp: '🌡️ الحرارة', clouds: '☁️ السحب', wind: '💨 حركة الرياح', radar: '🌧️ الأمطار والرادار', press: '🌀 الضغط الجوي', sat: '🛰️ القمر الصناعي' },
+    altLabel: 'ارتفاع الرياح:', vis: 'الرؤية', soilT: 'حرارة التربة', soilM: 'رطوبة التربة', et0: 'التبخر / الأشعة', metar: 'تقرير METAR'
   }
 };
 
 let state = {
-  lang: 'fr',
-  tab: 'weather',
-  loc: TN_CITIES[0],
-  tempUnit: 'C',
-  windUnit: 'kmh',
-  daysShown: 7,
-  selectedDay: 0,
-  data: null,
-  mm: null,
-  aq: null,
-  mapLayer: 'wind',
-  windAlt: 1,
-  mapTimeIdx: 0,
-  playing: false,
-  playTimer: null,
-  map: null
+  lang: 'fr', tab: 'weather', loc: TN_CITIES[0],
+  tempUnit: 'C', windUnit: 'kmh', daysShown: 7, selectedDay: 0,
+  data: null, mm: null,
+  mapLayer: 'temp', windAlt: 1, mapTimeIdx: 0, playing: false, playTimer: null,
+  map: null, streetLayer: null, satLayer: null, radarLayer: null, gridPoints: []
 };
 
 const t = () => I18N[state.lang];
 const locName = (l) => typeof l.name === 'string' ? l.name : (l.name[state.lang] || l.name.fr);
-const fmtT = (c) => state.tempUnit === 'F' ? `${Math.round(c * 9 / 5 + 32)}°F` : `${Math.round(c * 10) / 10}°C`;
+const fmtT = (c) => state.tempUnit === 'F' ? `${Math.round(c * 9 / 5 + 32)}°` : `${Math.round(c)}°`;
+const fmtT1 = (c) => state.tempUnit === 'F' ? `${(c * 9 / 5 + 32).toFixed(1)}°F` : `${c.toFixed(1)}°C`;
 const fmtW = (k) => state.windUnit === 'ms' ? `${(k / 3.6).toFixed(1)} m/s` : state.windUnit === 'kt' ? `${Math.round(k * 0.54)} kt` : `${Math.round(k)} km/h`;
 const compass = (d) => ['N','NE','E','SE','S','SW','W','NW'][Math.round((d % 360) / 45) % 8];
 const wmoIcon = (c) => c === 0 ? '☀️' : c <= 2 ? '⛅' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 || (c >= 80 && c <= 82) ? '🌧️' : c <= 77 ? '❄️' : '⛈️';
+
+function tempToRGBA(tempC, alpha = 0.48) {
+  if (tempC <= 5) return `rgba(59, 130, 246, ${alpha})`;
+  if (tempC <= 13) return `rgba(6, 182, 212, ${alpha})`;
+  if (tempC <= 20) return `rgba(16, 185, 129, ${alpha})`;
+  if (tempC <= 27) return `rgba(245, 158, 11, ${alpha})`;
+  if (tempC <= 34) return `rgba(239, 68, 68, ${alpha})`;
+  return `rgba(168, 85, 247, ${alpha})`;
+}
 
 function renderChrome() {
   document.documentElement.lang = state.lang;
@@ -195,13 +205,12 @@ function renderChrome() {
   ws.innerHTML = `<option value="">${t().world}</option>` + WORLD_CITIES.map((c, i) => `<option value="${i}">${locName(c)}</option>`).join('');
 
   document.getElementById('favBar').innerHTML = TN_CITIES.map((c, i) => `
-    <button onclick="selectTn(${i})" class="px-2.5 py-1 rounded-full border shrink-0 ${locName(state.loc) === locName(c) ? 'bg-[#00A8E8]/25 border-[#00A8E8] text-white font-bold' : 'bg-[#0A192F] border-slate-700 text-slate-300'}">
+    <button onclick="selectTn(${i})" class="px-3 py-1 rounded-full border shrink-0 transition ${locName(state.loc) === locName(c) ? 'bg-[#00A8E8] border-[#00A8E8] text-white font-bold shadow-sm' : 'bg-[#112240] border-slate-700/80 text-slate-300 hover:border-slate-500'}">
       ${locName(c)}
     </button>`).join('');
 
-  const tabKeys = ['weather', 'meteogram', 'multimodel', 'map', 'tech'];
-  document.getElementById('mainNav').innerHTML = tabKeys.map(k => `
-    <button onclick="switchTab('${k}')" class="px-3 py-2.5 border-b-2 whitespace-nowrap ${state.tab === k ? 'border-[#00A8E8] text-[#38BDF8]' : 'border-transparent text-slate-400'}">
+  document.getElementById('mainNav').innerHTML = ['weather', 'meteogram', 'multimodel', 'map', 'tech'].map(k => `
+    <button onclick="switchTab('${k}')" class="px-3.5 py-1.5 rounded-full whitespace-nowrap transition ${state.tab === k ? 'bg-[#00A8E8]/20 text-[#38BDF8] border border-[#00A8E8]/40' : 'text-slate-400 hover:text-slate-200'}">
       ${t().tabs[k]}
     </button>`).join('');
 
@@ -224,38 +233,37 @@ async function loadWeather() {
   const { lat, lon } = state.loc;
   const u1 = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=14&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,soil_temperature_0cm,soil_moisture_0_to_1cm,et0_fao_evapotranspiration,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max`;
   const u2 = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&timezone=auto&forecast_days=5&hourly=temperature_2m&models=ecmwf_ifs025,gfs_seamless,icon_seamless,gem_seamless`;
-  const u3 = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=pm2_5,european_aqi`;
   try {
-    const [r1, r2, r3] = await Promise.all([fetch(u1), fetch(u2), fetch(u3)]);
+    const [r1, r2] = await Promise.all([fetch(u1), fetch(u2)]);
     state.data = await r1.json();
     state.mm = r2.ok ? await r2.json() : null;
-    state.aq = r3.ok ? await r3.json() : null;
-    document.getElementById('apiStatus').textContent = 'Open-Meteo Live';
+    document.getElementById('apiStatus').textContent = '● Open-Meteo Live';
   } catch {
-    document.getElementById('apiStatus').textContent = 'Offline';
+    document.getElementById('apiStatus').textContent = '● Offline';
     return;
   }
   renderAll();
-  if (state.map) state.map.flyTo({ center: [lon, lat], zoom: 6.5 });
+  if (state.map) state.map.setView([lat, lon], 6);
 }
 
 function renderAll() {
   if (!state.data) return;
   const c = state.data.current;
-  const aqi = state.aq?.current?.european_aqi ?? '--';
   document.getElementById('heroCard').innerHTML = `
-    <div class="flex items-center gap-3">
-      <div class="text-5xl">${wmoIcon(c.weather_code)}</div>
-      <div>
-        <div class="text-3xl font-extrabold text-[#38BDF8] tabular">${fmtT(c.temperature_2m)}</div>
-        <div class="text-xs text-slate-300">${locName(state.loc)} · ${state.loc.lat.toFixed(2)}°, ${state.loc.lon.toFixed(2)}° (${state.data.elevation}m)</div>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="text-5xl sm:text-6xl">${wmoIcon(c.weather_code)}</div>
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">${locName(state.loc)} · ${state.data.elevation}m</div>
+          <div class="text-4xl sm:text-5xl font-black tracking-tight tabular mt-0.5">${fmtT1(c.temperature_2m)}</div>
+        </div>
       </div>
-    </div>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular">
-      <div><div class="text-slate-400">${t().feels}</div><div class="font-bold">${fmtT(c.apparent_temperature)}</div></div>
-      <div><div class="text-slate-400">${t().wind}</div><div class="font-bold">${fmtW(c.wind_speed_10m)} (${compass(c.wind_direction_10m)})</div></div>
-      <div><div class="text-slate-400">${t().press}</div><div class="font-bold">${Math.round(c.pressure_msl)} hPa · ${c.relative_humidity_2m}%</div></div>
-      <div><div class="text-slate-400">${t().aqi}</div><div class="font-bold text-emerald-400">AQI ${aqi}</div></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full sm:w-auto text-xs tabular">
+        <div class="bg-[#0A192F]/60 rounded-xl px-3 py-2 border border-slate-700/50"><div class="text-slate-400">${t().feels}</div><div class="font-bold text-sm mt-0.5">${fmtT(c.apparent_temperature)}</div></div>
+        <div class="bg-[#0A192F]/60 rounded-xl px-3 py-2 border border-slate-700/50"><div class="text-slate-400">${t().wind}</div><div class="font-bold text-sm mt-0.5">${fmtW(c.wind_speed_10m)} ${compass(c.wind_direction_10m)}</div></div>
+        <div class="bg-[#0A192F]/60 rounded-xl px-3 py-2 border border-slate-700/50"><div class="text-slate-400">${t().hum}</div><div class="font-bold text-sm mt-0.5">${c.relative_humidity_2m}%</div></div>
+        <div class="bg-[#0A192F]/60 rounded-xl px-3 py-2 border border-slate-700/50"><div class="text-slate-400">${t().press}</div><div class="font-bold text-sm mt-0.5">${Math.round(c.pressure_msl)} hPa</div></div>
+      </div>
     </div>`;
 
   renderWeatherTab();
@@ -267,17 +275,33 @@ function renderAll() {
 
 function renderWeatherTab() {
   const d = state.data.daily, h = state.data.hourly, days = state.daysShown;
-  let cards = '';
+  const globalMin = Math.min(...d.temperature_2m_min.slice(0, days));
+  const globalMax = Math.max(...d.temperature_2m_max.slice(0, days));
+  const rangeSpan = Math.max(1, globalMax - globalMin);
+
+  let listHtml = '';
   for (let i = 0; i < days; i++) {
     const sel = i === state.selectedDay;
     const pred = i < 2 ? 5 : i < 5 ? 4 : i < 8 ? 3 : 2;
-    const label = i === 0 ? t().today : i === 1 ? t().tomorrow : d.time[i].slice(5);
-    cards += `
-      <button onclick="state.selectedDay=${i};renderWeatherTab()" class="text-start p-2.5 rounded-xl border ${sel ? 'bg-[#00A8E8]/20 border-[#00A8E8]' : 'bg-[#112240] border-slate-800'}">
-        <div class="flex justify-between items-center text-xs font-bold"><span>${label}</span><span>${wmoIcon(d.weather_code[i])}</span></div>
-        <div class="text-sm font-extrabold tabular mt-1"><span class="text-amber-400">${fmtT(d.temperature_2m_max[i])}</span> / <span class="text-sky-300">${fmtT(d.temperature_2m_min[i])}</span></div>
-        <div class="text-[11px] text-slate-300 tabular mt-1">💧 ${d.precipitation_sum[i].toFixed(1)}mm · 💨 ${fmtW(d.wind_speed_10m_max[i])}</div>
-        <div class="flex gap-0.5 mt-1.5">${[1,2,3,4,5].map(n => `<span class="h-1 flex-1 rounded ${n<=pred?'bg-emerald-400':'bg-slate-700'}"></span>`).join('')}</div>
+    const label = i === 0 ? t().today : i === 1 ? t().tomorrow : new Date(`${d.time[i]}T12:00:00`).toLocaleDateString(state.lang === 'ar' ? 'ar-TN' : state.lang === 'en' ? 'en-US' : 'fr-FR', { weekday: 'short', day: 'numeric' });
+    const leftPct = ((d.temperature_2m_min[i] - globalMin) / rangeSpan) * 100;
+    const widthPct = Math.max(8, ((d.temperature_2m_max[i] - d.temperature_2m_min[i]) / rangeSpan) * 100);
+
+    listHtml += `
+      <button onclick="state.selectedDay=${i};renderWeatherTab()" class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition ${sel ? 'bg-[#00A8E8]/15 border-[#00A8E8]' : 'bg-[#112240]/80 border-slate-800/80 hover:border-slate-700'}">
+        <div class="w-20 text-start text-xs font-bold truncate">${label}</div>
+        <div class="flex items-center gap-2 w-16 text-xs tabular">
+          <span class="text-lg">${wmoIcon(d.weather_code[i])}</span>
+          <span class="text-[#38BDF8] text-[11px]">${d.precipitation_sum[i] > 0.1 ? d.precipitation_sum[i].toFixed(0)+'mm' : ''}</span>
+        </div>
+        <div class="flex-1 flex items-center gap-2 text-xs tabular" dir="ltr">
+          <span class="w-7 text-right text-slate-400">${fmtT(d.temperature_2m_min[i])}</span>
+          <div class="flex-1 h-1.5 rounded-full bg-slate-800 relative overflow-hidden">
+            <div class="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400" style="left:${leftPct}%;width:${widthPct}%"></div>
+          </div>
+          <span class="w-7 font-bold text-amber-300">${fmtT(d.temperature_2m_max[i])}</span>
+        </div>
+        <div class="hidden sm:flex gap-0.5">${[1,2,3,4,5].map(n => `<span class="w-1.5 h-1.5 rounded-full ${n<=pred?'bg-emerald-400':'bg-slate-700'}"></span>`).join('')}</div>
       </button>`;
   }
 
@@ -285,30 +309,30 @@ function renderWeatherTab() {
   let rows = '';
   h.time.forEach((tm, idx) => {
     if (tm.startsWith(selDate) && idx % 3 === 0) {
-      rows += `<tr class="border-t border-slate-800">
-        <td class="p-2 font-mono">${tm.slice(11,16)}</td>
-        <td class="p-2">${wmoIcon(h.weather_code[idx])}</td>
-        <td class="p-2 font-bold text-amber-300">${fmtT(h.temperature_2m[idx])}</td>
-        <td class="p-2 text-[#38BDF8]">${h.precipitation[idx].toFixed(1)}mm (${h.precipitation_probability[idx]}%)</td>
-        <td class="p-2">${fmtW(h.wind_speed_10m[idx])} ${compass(h.wind_direction_10m[idx])}</td>
-        <td class="p-2">${h.cloud_cover[idx]}%</td>
+      rows += `<tr class="border-t border-slate-800/70">
+        <td class="p-2.5 font-mono text-slate-300">${tm.slice(11,16)}</td>
+        <td class="p-2.5 text-base">${wmoIcon(h.weather_code[idx])}</td>
+        <td class="p-2.5 font-bold text-amber-300">${fmtT(h.temperature_2m[idx])}</td>
+        <td class="p-2.5 text-[#38BDF8]">${h.precipitation[idx].toFixed(1)}mm <span class="text-slate-500">(${h.precipitation_probability[idx]}%)</span></td>
+        <td class="p-2.5">${fmtW(h.wind_speed_10m[idx])} ${compass(h.wind_direction_10m[idx])}</td>
+        <td class="p-2.5 text-slate-300">${h.cloud_cover[idx]}%</td>
       </tr>`;
     }
   });
 
   document.getElementById('panel-weather').innerHTML = `
     <div class="flex justify-between items-center">
-      <h2 class="font-bold text-sm">${t().forecast} ${days} ${t().days}</h2>
-      <div class="flex gap-1 text-xs">
-        <button onclick="state.daysShown=7;state.selectedDay=0;renderWeatherTab()" class="px-2.5 py-1 rounded ${days===7?'bg-[#00A8E8] text-white':'bg-[#112240]'}">7j</button>
-        <button onclick="state.daysShown=14;renderWeatherTab()" class="px-2.5 py-1 rounded ${days===14?'bg-[#00A8E8] text-white':'bg-[#112240]'}">14j</button>
+      <h2 class="font-bold text-sm text-slate-200">${t().forecast} ${days}j</h2>
+      <div class="flex gap-1 bg-[#112240] p-0.5 rounded-lg border border-slate-800 text-xs">
+        <button onclick="state.daysShown=7;state.selectedDay=0;renderWeatherTab()" class="px-3 py-1 rounded-md font-bold ${days===7?'bg-[#00A8E8] text-white':'text-slate-400'}">7j</button>
+        <button onclick="state.daysShown=14;renderWeatherTab()" class="px-3 py-1 rounded-md font-bold ${days===14?'bg-[#00A8E8] text-white':'text-slate-400'}">14j</button>
       </div>
     </div>
-    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">${cards}</div>
-    <div class="rounded-xl bg-[#112240] border border-slate-800 overflow-x-auto">
-      <div class="px-3 py-2 text-xs font-bold bg-[#0A192F] text-[#38BDF8]">${t().hourly3} — ${selDate}</div>
+    <div class="space-y-1.5">${listHtml}</div>
+    <div class="rounded-2xl bg-[#112240] border border-slate-800 overflow-x-auto shadow-md">
+      <div class="px-4 py-2.5 text-xs font-bold bg-[#0A192F] text-[#38BDF8]">${t().hourly3} — ${selDate}</div>
       <table class="w-full text-xs text-start tabular">
-        <thead class="text-slate-400"><tr><th class="p-2">${t().hour}</th><th class="p-2">${t().sky}</th><th class="p-2">${t().temp}</th><th class="p-2">${t().rain}</th><th class="p-2">${t().windCol}</th><th class="p-2">${t().clouds}</th></tr></thead>
+        <thead class="text-slate-400 bg-[#0D1E38]"><tr><th class="p-2.5">${t().hour}</th><th class="p-2.5"></th><th class="p-2.5">${t().temp}</th><th class="p-2.5">${t().rain}</th><th class="p-2.5">${t().windCol}</th><th class="p-2.5">${t().clouds}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>`;
@@ -322,15 +346,18 @@ function renderMeteogram() {
   const x = (i) => pL + (i / (N - 1)) * (W - pL - 10);
   const y = (v) => pT + (H - pT - pB) - ((v - minT) / Math.max(1, maxT - minT)) * (H - pT - pB);
   const tPath = temps.map((v, i) => `${i===0?'M':'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const bars = h.precipitation.slice(0, N).map((p, i) => p > 0 ? `<rect x="${x(i)-2}" y="${H-pB-Math.min(60,p*12)}" width="4" height="${Math.min(60,p*12)}" fill="#00A8E8"/>` : '').join('');
+  const area = `${tPath} L${x(N-1).toFixed(1)},${H-pB} L${x(0).toFixed(1)},${H-pB} Z`;
+  const bars = h.precipitation.slice(0, N).map((p, i) => p > 0 ? `<rect x="${x(i)-2}" y="${H-pB-Math.min(60,p*12)}" width="4" height="${Math.min(60,p*12)}" fill="#00A8E8" rx="1"/>` : '').join('');
 
   document.getElementById('panel-meteogram').innerHTML = `
-    <div class="rounded-xl bg-[#112240] border border-slate-800 p-4 space-y-2">
+    <div class="rounded-2xl bg-[#112240] border border-slate-800 p-4 space-y-3">
       <h3 class="text-sm font-bold">${t().metTitle}</h3>
-      <div dir="ltr"><svg viewBox="0 0 ${W} ${H}" class="w-full h-auto bg-[#0A192F] rounded-lg">
-        <text x="5" y="25" font-size="10" fill="#94A3B8">${Math.round(maxT)}°</text>
-        <text x="5" y="${H-pB}" font-size="10" fill="#94A3B8">${Math.round(minT)}°</text>
-        ${bars}<path d="${tPath}" fill="none" stroke="#F43F5E" stroke-width="2.5"/>
+      <div dir="ltr"><svg viewBox="0 0 ${W} ${H}" class="w-full h-auto bg-[#0A192F] rounded-xl">
+        <text x="6" y="24" font-size="10" fill="#94A3B8">${Math.round(maxT)}°</text>
+        <text x="6" y="${H-pB}" font-size="10" fill="#94A3B8">${Math.round(minT)}°</text>
+        ${bars}
+        <path d="${area}" fill="#F43F5E" fill-opacity="0.14"/>
+        <path d="${tPath}" fill="none" stroke="#F43F5E" stroke-width="2.5"/>
       </svg></div>
     </div>`;
 }
@@ -352,16 +379,16 @@ function renderMultiModel() {
     const arr = (state.mm?.hourly?.[m.key] || state.data.hourly.temperature_2m).slice(0, N);
     let d = '';
     arr.forEach((v, i) => { if (typeof v === 'number') d += `${d===''?'M':'L'}${x(i).toFixed(1)},${y(v).toFixed(1)} `; });
-    return `<path d="${d}" fill="none" stroke="${m.color}" stroke-width="2"/>`;
+    return `<path d="${d}" fill="none" stroke="${m.color}" stroke-width="2.2"/>`;
   }).join('');
 
   document.getElementById('panel-multimodel').innerHTML = `
-    <div class="rounded-xl bg-[#112240] border border-slate-800 p-4 space-y-3">
+    <div class="rounded-2xl bg-[#112240] border border-slate-800 p-4 space-y-3">
       <h3 class="text-sm font-bold">${t().mmTitle}</h3>
-      <div class="flex flex-wrap gap-3 text-xs">${models.map(m => `<span class="flex items-center gap-1"><span class="w-3 h-1 inline-block" style="background:${m.color}"></span>${m.name}</span>`).join('')}</div>
-      <div dir="ltr"><svg viewBox="0 0 ${W} ${H}" class="w-full h-auto bg-[#0A192F] rounded-lg">
-        <text x="5" y="25" font-size="10" fill="#94A3B8">${Math.round(maxT)}°</text>
-        <text x="5" y="${H-pB}" font-size="10" fill="#94A3B8">${Math.round(minT)}°</text>
+      <div class="flex flex-wrap gap-3 text-xs">${models.map(m => `<span class="flex items-center gap-1.5"><span class="w-3 h-1 rounded inline-block" style="background:${m.color}"></span>${m.name}</span>`).join('')}</div>
+      <div dir="ltr"><svg viewBox="0 0 ${W} ${H}" class="w-full h-auto bg-[#0A192F] rounded-xl">
+        <text x="6" y="24" font-size="10" fill="#94A3B8">${Math.round(maxT)}°</text>
+        <text x="6" y="${H-pB}" font-size="10" fill="#94A3B8">${Math.round(minT)}°</text>
         ${paths}
       </svg></div>
     </div>`;
@@ -372,157 +399,240 @@ function renderTech() {
   const metar = `METAR ${locName(state.loc).slice(0,4).toUpperCase()} ${String(Math.round(c.wind_direction_10m/10)*10).padStart(3,'0')}${String(Math.round(c.wind_speed_10m*0.54)).padStart(2,'0')}KT ${h.visibility[0]>=10000?9999:Math.round(h.visibility[0])} Q${Math.round(c.pressure_msl)}`;
   document.getElementById('panel-tech').innerHTML = `
     <div class="space-y-3">
-      <div class="rounded-xl bg-[#0A192F] border border-slate-800 p-3 font-mono text-xs text-emerald-300" dir="ltr">
+      <div class="rounded-2xl bg-[#112240] border border-slate-800 p-4 font-mono text-xs text-emerald-300" dir="ltr">
         <div class="text-[10px] text-slate-400 mb-1">${t().metar}</div>${metar}
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular">
-        <div class="rounded-xl bg-[#112240] border border-slate-800 p-3"><div class="text-slate-400">${t().vis}</div><div class="text-base font-bold">${(h.visibility[0]/1000).toFixed(1)} km</div></div>
-        <div class="rounded-xl bg-[#112240] border border-slate-800 p-3"><div class="text-slate-400">${t().soilT}</div><div class="text-base font-bold">${fmtT(h.soil_temperature_0cm[0] ?? c.temperature_2m)}</div></div>
-        <div class="rounded-xl bg-[#112240] border border-slate-800 p-3"><div class="text-slate-400">${t().soilM}</div><div class="text-base font-bold">${Math.round((h.soil_moisture_0_to_1cm[0] ?? 0.25)*100)}%</div></div>
-        <div class="rounded-xl bg-[#112240] border border-slate-800 p-3"><div class="text-slate-400">${t().et0}</div><div class="text-base font-bold">${(h.et0_fao_evapotranspiration[0] ?? 0.1).toFixed(2)} mm · UV ${state.data.daily.uv_index_max[0]}</div></div>
+        <div class="rounded-2xl bg-[#112240] border border-slate-800 p-3.5"><div class="text-slate-400">${t().vis}</div><div class="text-base font-bold mt-1">${(h.visibility[0]/1000).toFixed(1)} km</div></div>
+        <div class="rounded-2xl bg-[#112240] border border-slate-800 p-3.5"><div class="text-slate-400">${t().soilT}</div><div class="text-base font-bold mt-1">${fmtT1(h.soil_temperature_0cm[0] ?? c.temperature_2m)}</div></div>
+        <div class="rounded-2xl bg-[#112240] border border-slate-800 p-3.5"><div class="text-slate-400">${t().soilM}</div><div class="text-base font-bold mt-1">${Math.round((h.soil_moisture_0_to_1cm[0] ?? 0.25)*100)}%</div></div>
+        <div class="rounded-2xl bg-[#112240] border border-slate-800 p-3.5"><div class="text-slate-400">${t().et0}</div><div class="text-base font-bold mt-1">${(h.et0_fao_evapotranspiration[0] ?? 0.1).toFixed(2)} mm · UV ${state.data.daily.uv_index_max[0]}</div></div>
       </div>
     </div>`;
 }
 
-// MAP (MapLibre GL + OpenFreeMap — NO API KEY)
+// === ROCK-SOLID LEAFLET MAP + REAL 5x5 OPEN-METEO GRID ===
 function renderLayerMenu() {
-  const keys = ['wind', 'radar', 'temp', 'sat', 'clouds', 'press', 'aqi'];
+  const keys = ['temp', 'clouds', 'wind', 'radar', 'press', 'sat'];
   const el = document.getElementById('layerMenu');
-  if (!el) return;
-  let html = keys.map(k => `
-    <button onclick="setMapLayer('${k}')" class="text-left px-2 py-1 rounded-lg font-semibold ${state.mapLayer===k?'bg-[#00A8E8] text-white':'bg-[#112240] text-slate-200'}">
-      ${t().layers[k]}
-    </button>`).join('');
-  if (state.mapLayer === 'wind') {
-    html += `<div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-700 text-[10px] font-mono">
-      <button onclick="state.windAlt=1;renderLayerMenu()" class="py-0.5 rounded ${state.windAlt===1?'bg-[#38BDF8] text-black font-bold':'bg-slate-800'}">10m</button>
-      <button onclick="state.windAlt=1.5;renderLayerMenu()" class="py-0.5 rounded ${state.windAlt===1.5?'bg-[#38BDF8] text-black font-bold':'bg-slate-800'}">850hPa</button>
-      <button onclick="state.windAlt=2.2;renderLayerMenu()" class="py-0.5 rounded ${state.windAlt===2.2?'bg-[#38BDF8] text-black font-bold':'bg-slate-800'}">500hPa</button>
-      <button onclick="state.windAlt=3.0;renderLayerMenu()" class="py-0.5 rounded ${state.windAlt===3.0?'bg-[#38BDF8] text-black font-bold':'bg-slate-800'}">Jet 250</button>
-    </div>`;
+  if (el) {
+    el.innerHTML = keys.map(k => `
+      <button onclick="setMapLayer('${k}')" class="px-3 py-1.5 rounded-full font-semibold whitespace-nowrap border transition ${state.mapLayer===k?'bg-[#00A8E8] border-[#00A8E8] text-white shadow':'bg-[#112240] border-slate-700 text-slate-300'}">
+        ${t().layers[k]}
+      </button>`).join('');
   }
-  el.innerHTML = html;
+  const altBar = document.getElementById('windAltBar');
+  if (altBar) {
+    if (state.mapLayer === 'wind') {
+      altBar.classList.remove('hidden'); altBar.classList.add('flex');
+      altBar.innerHTML = `<span class="text-slate-400 font-semibold">${t().altLabel}</span>` +
+        [[1,'10m'],[1.5,'850hPa'],[2.2,'500hPa'],[3.0,'Jet 250']].map(([v,lbl]) =>
+          `<button onclick="state.windAlt=${v};renderLayerMenu()" class="px-2 py-0.5 rounded font-mono ${state.windAlt===v?'bg-[#38BDF8] text-black font-bold':'bg-[#0A192F] text-slate-300'}">${lbl}</button>`
+        ).join('');
+    } else {
+      altBar.classList.add('hidden'); altBar.classList.remove('flex');
+    }
+  }
+}
+
+async function fetchMapGrid() {
+  if (!state.map) return;
+  const b = state.map.getBounds();
+  const s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast();
+  const lats = [], lons = [];
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      lats.push((s + (n - s) * (r / 4)).toFixed(2));
+      lons.push((w + (e - w) * (c / 4)).toFixed(2));
+    }
+  }
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lons.join(',')}&hourly=temperature_2m,cloud_cover,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation&forecast_days=2&timezone=auto`).then(r => r.json());
+    const arr = Array.isArray(res) ? res : [res];
+    state.gridPoints = arr.map((item, i) => ({
+      lat: Number(lats[i]), lon: Number(lons[i]), hourly: item.hourly
+    }));
+  } catch {}
 }
 
 function initMap() {
-  if (state.map) { setTimeout(() => state.map.resize(), 120); return; }
-  const map = new maplibregl.Map({
-    container: 'mlMap',
-    style: 'https://tiles.openfreemap.org/styles/dark',
-    center: [state.loc.lon, state.loc.lat],
-    zoom: 6
-  });
+  if (state.map) { setTimeout(() => { state.map.invalidateSize(); fetchMapGrid(); }, 150); return; }
+
+  const map = L.map('leafMap', { center: [state.loc.lat, state.loc.lon], zoom: 6, zoomControl: true });
+  state.streetLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
+  state.satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 });
   state.map = map;
 
-  map.on('load', async () => {
-    map.addSource('sat-src', {
-      type: 'raster',
-      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      tileSize: 256
-    });
-    map.addLayer({ id: 'sat-layer', type: 'raster', source: 'sat-src', layout: { visibility: 'none' } });
+  fetch('https://api.rainviewer.com/public/weather-maps.json').then(r => r.json()).then(rv => {
+    if (rv?.radar?.past?.length) {
+      const f = rv.radar.past[rv.radar.past.length - 1];
+      state.radarLayer = L.tileLayer(`${rv.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`, { opacity: 0.78, maxNativeZoom: 7, maxZoom: 18 });
+      if (state.mapLayer === 'radar') state.radarLayer.addTo(map);
+    }
+  }).catch(() => {});
 
-    try {
-      const rv = await fetch('https://api.rainviewer.com/public/weather-maps.json').then(r => r.json());
-      if (rv?.radar?.past?.length) {
-        const f = rv.radar.past[rv.radar.past.length - 1];
-        map.addSource('radar-src', {
-          type: 'raster',
-          tiles: [`${rv.host}${f.path}/512/{z}/{x}/{y}/2/1_1.png`],
-          tileSize: 512,
-          maxzoom: 7
-        });
-        map.addLayer({ id: 'radar-layer', type: 'raster', source: 'radar-src', paint: { 'raster-opacity': 0.78 }, layout: { visibility: 'none' } });
-      }
-    } catch {}
-  });
-
+  map.on('moveend', () => fetchMapGrid());
   map.on('click', async (e) => {
-    const { lat, lng } = e.lngLat;
+    const { lat, lng } = e.latlng;
     const probe = document.getElementById('mapProbe');
     probe.dataset.hasData = '1';
     probe.textContent = '...';
     try {
-      const j = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl`).then(r => r.json());
-      probe.innerHTML = `<b class="text-[#38BDF8]">${lat.toFixed(2)}°, ${lng.toFixed(2)}°</b> (${j.elevation}m)<br>Temp: <b>${fmtT(j.current.temperature_2m)}</b> · Vent: <b>${fmtW(j.current.wind_speed_10m)}</b><br>Pluie: <b>${j.current.precipitation}mm</b> · ${Math.round(j.current.pressure_msl)}hPa`;
+      const j = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&current=temperature_2m,cloud_cover,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl`).then(r => r.json());
+      probe.innerHTML = `<b class="text-[#38BDF8]">${lat.toFixed(2)}°, ${lng.toFixed(2)}°</b> (${j.elevation}m) — <b>${fmtT1(j.current.temperature_2m)}</b> · ☁️ ${j.current.cloud_cover}% · 💨 ${fmtW(j.current.wind_speed_10m)} · 🌧️ ${j.current.precipitation}mm · ${Math.round(j.current.pressure_msl)} hPa`;
     } catch { probe.textContent = 'Offline'; }
   });
 
-  // 60fps Canvas Weather Overlay
+  fetchMapGrid();
+  startCanvasEngine();
+}
+
+function startCanvasEngine() {
   const cv = document.getElementById('fxCanvas');
   const ctx = cv.getContext('2d');
-  const pts = Array.from({ length: 160 }, () => ({ x: Math.random() * 400, y: Math.random() * 500, a: Math.random() * 70 }));
-  function anim() {
-    cv.width = cv.parentElement.clientWidth;
-    cv.height = cv.parentElement.clientHeight;
-    const w = cv.width, h = cv.height;
-    const hr = state.data?.hourly;
-    const idx = Math.min(state.mapTimeIdx, (hr?.time?.length || 1) - 1);
+  const particles = Array.from({ length: 180 }, () => ({ x: Math.random() * 400, y: Math.random() * 450, age: Math.random() * 70 }));
 
-    if (state.mapLayer === 'wind') {
-      ctx.strokeStyle = state.windAlt >= 3 ? '#A855F7' : '#38BDF8';
-      ctx.lineWidth = 1.5;
-      const dir = hr?.wind_direction_10m?.[idx] ?? 220;
-      const spd = Math.max(0.8, ((hr?.wind_speed_10m?.[idx] ?? 15) / 10) * state.windAlt);
-      const rad = (dir + 180) * Math.PI / 180;
-      pts.forEach(p => {
-        const nx = p.x + Math.sin(rad) * spd, ny = p.y - Math.cos(rad) * spd;
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke();
-        p.x = nx; p.y = ny; p.a++;
-        if (p.x < 0 || p.x > w || p.y < 0 || p.y > h || p.a > 65) { p.x = Math.random() * w; p.y = Math.random() * h; p.a = 0; }
-      });
-    } else {
-      ctx.clearRect(0, 0, w, h);
-      if (state.mapLayer === 'temp') {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, 'rgba(56,189,248,0.28)'); g.addColorStop(0.5, 'rgba(16,185,129,0.22)'); g.addColorStop(1, 'rgba(245,158,11,0.34)');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      } else if (state.mapLayer === 'clouds') {
-        const op = Math.min(0.65, (hr?.cloud_cover?.[idx] ?? 40) / 120);
-        ctx.fillStyle = `rgba(226,232,240,${op})`; ctx.fillRect(0, 0, w, h);
-      } else if (state.mapLayer === 'press') {
-        ctx.strokeStyle = 'rgba(248,250,252,0.5)'; ctx.lineWidth = 1.3;
-        for (let r = 50; r < Math.max(w, h); r += 70) {
-          ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.45, r * 1.3, r * 0.85, 0.2, 0, Math.PI * 2); ctx.stroke();
-        }
-      } else if (state.mapLayer === 'aqi') {
-        const aqiVal = state.aq?.current?.european_aqi ?? 25;
-        ctx.fillStyle = aqiVal > 60 ? 'rgba(245,158,11,0.28)' : 'rgba(16,185,129,0.25)';
+  function frame() {
+    const parent = cv.parentElement;
+    if (parent && (cv.width !== parent.clientWidth || cv.height !== parent.clientHeight)) {
+      cv.width = parent.clientWidth; cv.height = parent.clientHeight;
+    }
+    const w = cv.width, h = cv.height;
+    const idx = Math.min(state.mapTimeIdx, 47);
+
+    if (state.tab === 'map' && state.map && w > 0 && h > 0) {
+      if (state.mapLayer === 'wind') {
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = 'rgba(0,0,0,0.88)';
         ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = state.windAlt >= 3 ? '#C084FC' : '#38BDF8';
+        ctx.lineWidth = 1.8;
+
+        particles.forEach(p => {
+          let dir = state.data?.hourly?.wind_direction_10m?.[idx] ?? 220;
+          let spd = state.data?.hourly?.wind_speed_10m?.[idx] ?? 15;
+          if (state.gridPoints.length > 0) {
+            const pt = state.map.containerPointToLatLng([p.x, p.y]);
+            let best = state.gridPoints[0], minD = 1e9;
+            state.gridPoints.forEach(gp => {
+              const d = (gp.lat - pt.lat) ** 2 + (gp.lon - pt.lng) ** 2;
+              if (d < minD) { minD = d; best = gp; }
+            });
+            dir = best.hourly?.wind_direction_10m?.[idx] ?? dir;
+            spd = best.hourly?.wind_speed_10m?.[idx] ?? spd;
+          }
+          const step = Math.max(0.9, (spd / 11) * state.windAlt);
+          const rad = (dir + 180) * Math.PI / 180;
+          const nx = p.x + Math.sin(rad) * step, ny = p.y - Math.cos(rad) * step;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke();
+          p.x = nx; p.y = ny; p.age++;
+          if (p.x < 0 || p.x > w || p.y < 0 || p.y > h || p.age > 65) {
+            p.x = Math.random() * w; p.y = Math.random() * h; p.age = 0;
+          }
+        });
+        document.getElementById('mapLegend').textContent = `Wind ${fmtW(state.data?.hourly?.wind_speed_10m?.[idx] ?? 15)}`;
+      } else {
+        ctx.clearRect(0, 0, w, h);
+        const pts = state.gridPoints;
+        if (pts.length > 0 && state.mapLayer !== 'sat') {
+          pts.forEach(gp => {
+            const px = state.map.latLngToContainerPoint([gp.lat, gp.lon]);
+            const valT = gp.hourly?.temperature_2m?.[idx] ?? 18;
+            const valC = gp.hourly?.cloud_cover?.[idx] ?? 0;
+            const valP = gp.hourly?.pressure_msl?.[idx] ?? 1015;
+            const valR = gp.hourly?.precipitation?.[idx] ?? 0;
+
+            const rad = Math.max(w, h) * 0.28;
+            const g = ctx.createRadialGradient(px.x, px.y, 4, px.x, px.y, rad);
+
+            if (state.mapLayer === 'temp') {
+              g.addColorStop(0, tempToRGBA(valT, 0.55));
+              g.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px.x, px.y, rad, 0, Math.PI * 2); ctx.fill();
+            } else if (state.mapLayer === 'clouds' && valC > 5) {
+              g.addColorStop(0, `rgba(241, 245, 249, ${Math.min(0.75, valC / 110)})`);
+              g.addColorStop(1, 'rgba(241,245,249,0)');
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px.x, px.y, rad, 0, Math.PI * 2); ctx.fill();
+            } else if (state.mapLayer === 'radar' && valR > 0) {
+              g.addColorStop(0, `rgba(0, 168, 232, ${Math.min(0.8, 0.3 + valR * 0.15)})`);
+              g.addColorStop(1, 'rgba(0,168,232,0)');
+              ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px.x, px.y, rad, 0, Math.PI * 2); ctx.fill();
+            } else if (state.mapLayer === 'press') {
+              ctx.strokeStyle = valP >= 1015 ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath(); ctx.arc(px.x, px.y, 34, 0, Math.PI * 2); ctx.stroke();
+            }
+          });
+
+          // Crisp Grid Value Labels (skip every 2nd for uncluttered clarity)
+          ctx.font = 'bold 11px system-ui';
+          ctx.textAlign = 'center';
+          pts.forEach((gp, i) => {
+            if (i % 2 !== 0) return;
+            const px = state.map.latLngToContainerPoint([gp.lat, gp.lon]);
+            if (px.x < 25 || px.x > w - 25 || px.y < 20 || px.y > h - 20) return;
+            let lbl = '';
+            if (state.mapLayer === 'temp') lbl = fmtT(gp.hourly?.temperature_2m?.[idx] ?? 18);
+            else if (state.mapLayer === 'clouds') lbl = `${gp.hourly?.cloud_cover?.[idx] ?? 0}%`;
+            else if (state.mapLayer === 'press') lbl = `${Math.round(gp.hourly?.pressure_msl?.[idx] ?? 1015)}`;
+            else if (state.mapLayer === 'radar') {
+              const pr = gp.hourly?.precipitation?.[idx] ?? 0;
+              lbl = pr > 0 ? `${pr.toFixed(1)}mm` : '';
+            }
+            if (lbl) {
+              ctx.fillStyle = 'rgba(10, 25, 47, 0.78)';
+              ctx.fillRect(px.x - 18, px.y - 10, 36, 16);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillText(lbl, px.x, px.y + 2);
+            }
+          });
+        }
+        document.getElementById('mapLegend').textContent = t().layers[state.mapLayer];
       }
     }
-    requestAnimationFrame(anim);
+    requestAnimationFrame(frame);
   }
-  anim();
+  frame();
 }
 
 window.setMapLayer = (l) => {
   state.mapLayer = l;
   renderLayerMenu();
   if (!state.map) return;
-  if (state.map.getLayer('sat-layer')) state.map.setLayoutProperty('sat-layer', 'visibility', l === 'sat' ? 'visible' : 'none');
-  if (state.map.getLayer('radar-layer')) state.map.setLayoutProperty('radar-layer', 'visibility', l === 'radar' ? 'visible' : 'none');
+  const wrap = document.getElementById('mapWrap');
+  if (l === 'sat') {
+    wrap.classList.remove('map-dark-tiles');
+    if (state.map.hasLayer(state.streetLayer)) state.map.removeLayer(state.streetLayer);
+    state.satLayer.addTo(state.map);
+  } else {
+    wrap.classList.add('map-dark-tiles');
+    if (state.map.hasLayer(state.satLayer)) state.map.removeLayer(state.satLayer);
+    if (!state.map.hasLayer(state.streetLayer)) state.streetLayer.addTo(state.map);
+  }
+  if (state.radarLayer) {
+    if (l === 'radar') state.radarLayer.addTo(state.map);
+    else if (state.map.hasLayer(state.radarLayer)) state.map.removeLayer(state.radarLayer);
+  }
 };
 
 function updateTimeLabel() {
   const tm = state.data?.hourly?.time?.[state.mapTimeIdx];
   if (tm) document.getElementById('timeLabel').textContent = tm.replace('T', ' ');
 }
-
 window.setMapTime = (v) => { state.mapTimeIdx = Number(v); updateTimeLabel(); };
 window.togglePlay = () => {
   state.playing = !state.playing;
   document.getElementById('playBtn').textContent = state.playing ? '⏸' : '▶';
   if (state.playing) {
     state.playTimer = setInterval(() => {
-      state.mapTimeIdx = (state.mapTimeIdx + 1) % 72;
+      state.mapTimeIdx = (state.mapTimeIdx + 1) % 48;
       document.getElementById('timeSlider').value = state.mapTimeIdx;
       updateTimeLabel();
-    }, 550);
+    }, 600);
   } else { clearInterval(state.playTimer); }
 };
 
-// Search + Selects
 let sTimer;
 document.getElementById('searchInput').addEventListener('input', (e) => {
   clearTimeout(sTimer);
@@ -532,7 +642,7 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
   sTimer = setTimeout(async () => {
     const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=${state.lang}`).then(x => x.json()).catch(() => ({}));
     if (!r.results) { box.classList.add('hidden'); return; }
-    box.innerHTML = r.results.map(g => `<button class="w-full text-start px-3 py-2 text-xs hover:bg-[#1E3A5F] border-b border-slate-800" onclick='pickGeo(${JSON.stringify({name:g.name,lat:g.latitude,lon:g.longitude,alt:Math.round(g.elevation||0)})})'><b>${g.name}</b> (${g.country||''}) — ${Math.round(g.elevation||0)}m</button>`).join('');
+    box.innerHTML = r.results.map(g => `<button class="w-full text-start px-3 py-2 text-xs hover:bg-[#1E3A5F] border-b border-slate-800" onclick='pickGeo(${JSON.stringify({name:g.name,lat:g.latitude,lon:g.longitude})})'><b>${g.name}</b> (${g.country||''})</button>`).join('');
     box.classList.remove('hidden');
   }, 300);
 });
