@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MeteoPulse Pro</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #071120; color: #F1F5F9; min-height: 100vh; }
@@ -46,19 +44,13 @@
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { padding: 8px 9px; text-align: start; border-top: 1px solid #1E293B; white-space: nowrap; }
     th { background: #0D1E38; color: #94A3B8; border-top: none; font-size: 11px; }
-    .map-box { position: relative; height: 430px; border-radius: 16px; overflow: hidden; border: 1px solid #334155; background: #071120; }
-    #leafMap { width: 100%; height: 100%; z-index: 1; }
-    #fxCanvas { position: absolute; inset: 0; pointer-events: none; z-index: 450; }
-    .legend { position: absolute; bottom: 8px; right: 8px; z-index: 500; background: rgba(10,25,47,0.9); border: 1px solid #334155; border-radius: 10px; padding: 5px 9px; font-size: 10px; }
-    .scale-bar { width: 130px; height: 6px; border-radius: 99px; margin-top: 3px; background: linear-gradient(90deg, #3b82f6, #06b6d4, #10b981, #facc15, #f97316, #dc2626); }
+    .map-frame { width: 100%; height: 500px; border: 0; border-radius: 16px; background: #0B172A; display: block; }
     .search-wrap { position: relative; flex: 1; min-width: 140px; max-width: 260px; }
     .search-drop { position: absolute; left: 0; right: 0; top: 38px; background: #112240; border: 1px solid #334155; border-radius: 12px; max-height: 220px; overflow-y: auto; z-index: 600; }
     .search-item { width: 100%; text-align: start; padding: 9px 12px; border: 0; border-bottom: 1px solid #1E293B; background: transparent; font-size: 12px; cursor: pointer; }
   </style>
 </head>
 <body>
-  <div id="errBox" class="hidden" style="background:#7f1d1d;color:#fff;padding:8px 12px;font-size:12px;"></div>
-
   <header>
     <div class="wrap row">
       <div class="brand">
@@ -97,21 +89,12 @@
     <section id="panel-meteogram" class="tab-panel hidden"></section>
     <section id="panel-multimodel" class="tab-panel hidden"></section>
 
+    <!-- LIVE ANIMATED WINDY MAPS -->
     <section id="panel-map" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:10px;">
       <div id="layerMenu" class="scroll-x"></div>
       <div id="windAltBar" class="card hidden" style="padding:8px 12px;display:flex;align-items:center;gap:6px;font-size:12px;"></div>
-      <div class="map-box" dir="ltr">
-        <div id="leafMap"></div>
-        <canvas id="fxCanvas"></canvas>
-        <div id="mapLegend" class="legend"></div>
-      </div>
-      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button id="playBtn" onclick="togglePlay()" style="width:34px;height:34px;border-radius:9px;border:0;background:#00A8E8;color:#fff;font-weight:700;cursor:pointer;">▶</button>
-          <input id="timeSlider" type="range" min="0" max="47" value="0" style="flex:1;" oninput="setMapTime(this.value)" />
-          <span id="timeLabel" class="cyan tabular" style="font-size:12px;font-family:monospace;">--</span>
-        </div>
-        <div id="mapProbe" class="muted tabular" style="border-top:1px solid #1E293B;padding-top:8px;font-size:12px;color:#E2E8F0;"></div>
+      <div style="border-radius:16px;overflow:hidden;border:1px solid #334155;background:#0B172A;">
+        <iframe id="windyFrame" class="map-frame" title="Live Weather Map"></iframe>
       </div>
     </section>
 
@@ -119,11 +102,6 @@
   </main>
 
 <script>
-window.onerror = function(msg) {
-  var b = document.getElementById('errBox');
-  if (b) { b.textContent = 'Erreur: ' + msg; b.classList.remove('hidden'); }
-};
-
 var TN_CITIES = [
   { name: { fr:'Tunis', en:'Tunis', ar:'تونس' }, lat:36.8065, lon:10.1815 },
   { name: { fr:'Sfax', en:'Sfax', ar:'صفاقس' }, lat:34.7406, lon:10.7603 },
@@ -155,38 +133,35 @@ var WORLD_CITIES = [
 var I18N = {
   fr: {
     search:'Chercher ville...', world:'🌍 Monde',
-    tabs:{ weather:'Météo', meteogram:'Graphique', multimodel:'Modèles', map:'Cartes', tech:'Technique' },
+    tabs:{ weather:'Météo', meteogram:'Graphique', multimodel:'Modèles', map:'Cartes Live', tech:'Technique' },
     feels:'Ressenti', wind:'Vent / Raf.', hum:'Humidité', press:'Pression',
     forecast:'Prévisions', today:"Aujourd'hui", tomorrow:'Demain', pred:'Prédictibilité',
     hour:'Heure', temp:'Temp', feelCol:'Ress.', rain:'Pluie', windCol:'Vent', clouds:'Nuages', humCol:'HR', pressCol:'hPa',
     metTitle:'Météogramme 72h (Température & Précipitations)',
     mmTitle:'MultiModel (ECMWF · GFS · ICON · GEM)',
-    probeHint:'Touchez un point sur la carte pour voir les valeurs exactes.',
-    layers:{ sat:'🛰️ Satellite Live', clouds:'☁️ Nuages IR', temp:'🌡️ Température', wind:'💨 Vent animé', radar:'🌧️ Pluie / Radar', press:'🌀 Masses d’air' },
+    layers:{ wind:'💨 Vent animé', satellite:'🛰️ Satellite Live', radar:'🌧️ Radar Live', temp:'🌡️ Température', clouds:'☁️ Nuages', rain:'⛈️ Pluie & Orages', pressure:'🌀 Pression', waves:'🌊 Vagues' },
     altLabel:'Altitude :', vis:'Visibilité', soilT:'Temp. Sol', soilM:'Humidité Sol', et0:'ET0 / UV', metar:'METAR Synthétique'
   },
   en: {
     search:'Search city...', world:'🌍 World',
-    tabs:{ weather:'Weather', meteogram:'Chart', multimodel:'Models', map:'Maps', tech:'Technical' },
+    tabs:{ weather:'Weather', meteogram:'Chart', multimodel:'Models', map:'Live Maps', tech:'Technical' },
     feels:'Feels like', wind:'Wind / Gusts', hum:'Humidity', press:'Pressure',
     forecast:'Forecast', today:'Today', tomorrow:'Tomorrow', pred:'Predictability',
     hour:'Time', temp:'Temp', feelCol:'Feels', rain:'Rain', windCol:'Wind', clouds:'Clouds', humCol:'RH', pressCol:'hPa',
     metTitle:'72h Meteogram (Temperature & Rain)',
     mmTitle:'MultiModel (ECMWF · GFS · ICON · GEM)',
-    probeHint:'Tap anywhere on the map to read exact values.',
-    layers:{ sat:'🛰️ Live Satellite', clouds:'☁️ IR Clouds', temp:'🌡️ Temperature', wind:'💨 Wind Stream', radar:'🌧️ Rain / Radar', press:'🌀 Airmass / hPa' },
+    layers:{ wind:'💨 Live Wind', satellite:'🛰️ Live Satellite', radar:'🌧️ Live Radar', temp:'🌡️ Temperature', clouds:'☁️ Clouds', rain:'⛈️ Rain & Storms', pressure:'🌀 Pressure', waves:'🌊 Waves' },
     altLabel:'Level:', vis:'Visibility', soilT:'Soil Temp', soilM:'Soil Moisture', et0:'ET0 / UV', metar:'Synthetic METAR'
   },
   ar: {
     search:'ابحث عن مدينة...', world:'🌍 العالم',
-    tabs:{ weather:'الطقس', meteogram:'المخطط', multimodel:'النماذج', map:'الخرائط', tech:'تقني' },
+    tabs:{ weather:'الطقس', meteogram:'المخطط', multimodel:'النماذج', map:'خرائط مباشرة', tech:'تقني' },
     feels:'الإحساس', wind:'الرياح', hum:'الرطوبة', press:'الضغط',
     forecast:'توقعات', today:'اليوم', tomorrow:'غدا', pred:'الدقة',
     hour:'الساعة', temp:'الحرارة', feelCol:'الإحساس', rain:'الأمطار', windCol:'الرياح', clouds:'السحب', humCol:'رطوبة', pressCol:'ضغط',
     metTitle:'مخطط 72 ساعة (الحرارة والأمطار)',
     mmTitle:'مقارنة النماذج (ECMWF · GFS · ICON · GEM)',
-    probeHint:'اضغط على الخريطة لعرض القيم الدقيقة.',
-    layers:{ sat:'🛰️ قمر صناعي مباشر', clouds:'☁️ السحب IR', temp:'🌡️ الحرارة', wind:'💨 حركة الرياح', radar:'🌧️ الأمطار والرادار', press:'🌀 الكتل الهوائية' },
+    layers:{ wind:'💨 حركة الرياح', satellite:'🛰️ قمر صناعي مباشر', radar:'🌧️ رادار الأمطار', temp:'🌡️ الحرارة', clouds:'☁️ السحب', rain:'⛈️ الأمطار والعواصف', pressure:'🌀 الضغط', waves:'🌊 الأمواج' },
     altLabel:'الارتفاع:', vis:'الرؤية', soilT:'حرارة التربة', soilM:'رطوبة التربة', et0:'التبخر / UV', metar:'تقرير METAR'
   }
 };
@@ -194,14 +169,8 @@ var I18N = {
 var state = {
   lang:'fr', tab:'weather', loc:TN_CITIES[0], tempUnit:'C', windUnit:'kmh',
   daysShown:7, selectedDay:0, hourStep:3, data:null, mm:null,
-  mapLayer:'sat', windAlt:1, mapTimeIdx:0, playing:false, playTimer:null,
-  map:null, streetL:null, satL:null, eumetGeoL:null, eumetIrL:null, eumetAirL:null, eumetRainL:null, radarL:null,
-  gridPoints:[]
+  mapOverlay:'wind', windLevel:'surface'
 };
-
-var offCv = document.createElement('canvas');
-offCv.width = 96; offCv.height = 96;
-var offCtx = offCv.getContext('2d');
 
 function t() { return I18N[state.lang]; }
 function locName(l) { return typeof l.name === 'string' ? l.name : (l.name[state.lang] || l.name.fr); }
@@ -237,17 +206,15 @@ function renderChrome() {
     return '<button onclick="switchTab(\'' + k + '\')" class="nav-btn ' + (state.tab === k ? 'active' : '') + '">' + t().tabs[k] + '</button>';
   }).join('');
   renderLayerMenu();
-  var probe = document.getElementById('mapProbe');
-  if (!probe.dataset.hasData) probe.textContent = t().probeHint;
 }
 
-window.selectTn = function(i) { state.loc = TN_CITIES[i]; state.selectedDay = 0; renderChrome(); loadWeather(); };
+window.selectTn = function(i) { state.loc = TN_CITIES[i]; state.selectedDay = 0; renderChrome(); loadWeather(); if (state.tab === 'map') updateWindyMap(); };
 window.switchTab = function(tab) {
   state.tab = tab;
   renderChrome();
   document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.add('hidden'); });
   document.getElementById('panel-' + tab).classList.remove('hidden');
-  if (tab === 'map') setTimeout(initMap, 120);
+  if (tab === 'map') updateWindyMap();
 };
 
 async function loadWeather() {
@@ -264,7 +231,6 @@ async function loadWeather() {
     return;
   }
   renderAll();
-  if (state.map) state.map.setView([lat, lon], 5);
 }
 
 function renderAll() {
@@ -284,7 +250,7 @@ function renderAll() {
       '<div class="stat"><div class="muted">' + t().hum + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.relative_humidity_2m) + '%</div></div>' +
       '<div class="stat"><div class="muted">' + t().press + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.pressure_msl) + ' hPa</div></div>' +
     '</div>';
-  renderWeatherTab(); renderMeteogram(); renderMultiModel(); renderTech(); updateTimeLabel();
+  renderWeatherTab(); renderMeteogram(); renderMultiModel(); renderTech();
 }
 
 function renderWeatherTab() {
@@ -402,251 +368,43 @@ function renderTech() {
     '<div class="stat"><div class="muted">' + t().et0 + '</div><div style="font-weight:700;margin-top:2px;">' + (h.et0_fao_evapotranspiration[0] || 0.1).toFixed(2) + ' mm · UV ' + Math.round(state.data.daily.uv_index_max[0] || 0) + '</div></div></div>';
 }
 
-// === PRO WEATHER MAPS: EUMETSAT LIVE SATELLITE + CONTINUOUS BILINEAR HEATMAP + WIND STREAMLINES ===
+// === LIVE ANIMATED WEATHER MAPS (WINDY EMBED ENGINE — ECMWF / RADAR / SATELLITE) ===
 function renderLayerMenu() {
+  var keys = ['wind','satellite','radar','temp','clouds','rain','pressure','waves'];
   var el = document.getElementById('layerMenu');
-  if (el) el.innerHTML = ['sat','clouds','temp','wind','radar','press'].map(function(k) {
-    return '<button onclick="setMapLayer(\'' + k + '\')" class="pill ' + (state.mapLayer===k?'active':'') + '">' + t().layers[k] + '</button>';
+  if (el) el.innerHTML = keys.map(function(k) {
+    return '<button onclick="setMapOverlay(\'' + k + '\')" class="pill ' + (state.mapOverlay===k?'active':'') + '">' + t().layers[k] + '</button>';
   }).join('');
   var bar = document.getElementById('windAltBar');
   if (bar) {
-    if (state.mapLayer === 'wind') {
+    if (state.mapOverlay === 'wind') {
       bar.classList.remove('hidden');
-      bar.innerHTML = '<span class="muted">' + t().altLabel + '</span>' + [[1,'10m'],[1.5,'850hPa'],[2.2,'500hPa'],[3.0,'Jet 250']].map(function(a) {
-        return '<button onclick="state.windAlt=' + a[0] + ';renderLayerMenu()" class="pill ' + (state.windAlt===a[0]?'active':'') + '" style="padding:3px 8px;font-size:11px;">' + a[1] + '</button>';
-      }).join('');
+      bar.innerHTML = '<span class="muted">' + t().altLabel + '</span>' +
+        [['surface','Surface'],['850h','850hPa'],['500h','500hPa'],['250h','Jet 250']].map(function(a) {
+          return '<button onclick="state.windLevel=\'' + a[0] + '\';renderLayerMenu();updateWindyMap()" class="pill ' + (state.windLevel===a[0]?'active':'') + '" style="padding:3px 8px;font-size:11px;">' + a[1] + '</button>';
+        }).join('');
     } else { bar.classList.add('hidden'); }
   }
 }
 
-function buildFallbackGrid(cLat, cLon) {
-  var pts = [], hr = state.data && state.data.hourly;
-  for (var r = -1; r <= 1; r++) {
-    for (var c = -1.5; c <= 1.5; c += 1) {
-      pts.push({
-        lat: cLat + r * 3.0, lon: cLon + c * 3.2,
-        hourly: {
-          temperature_2m: (hr ? hr.temperature_2m : Array(48).fill(18)).slice(0,48).map(function(v){ return +(v - r*1.6 + c*0.4).toFixed(1); }),
-          wind_speed_10m: (hr ? hr.wind_speed_10m : Array(48).fill(16)).slice(0,48),
-          wind_direction_10m: (hr ? hr.wind_direction_10m : Array(48).fill(230)).slice(0,48),
-          pressure_msl: (hr ? hr.pressure_msl : Array(48).fill(1016)).slice(0,48).map(function(v){ return Math.round(v + r*1.8); }),
-          precipitation: (hr ? hr.precipitation : Array(48).fill(0)).slice(0,48)
-        }
-      });
-    }
-  }
-  return pts;
-}
-
-async function fetchMapGrid() {
-  if (!state.map) return;
-  var b = state.map.getBounds(), s = b.getSouth(), n = b.getNorth(), w = b.getWest(), e = b.getEast();
-  if (n - s < 2) { s = state.loc.lat - 2.5; n = state.loc.lat + 2.5; }
-  if (e - w < 2) { w = state.loc.lon - 3.0; e = state.loc.lon + 3.0; }
-  var lats = [], lons = [];
-  for (var r = 0; r < 3; r++) {
-    for (var c = 0; c < 4; c++) {
-      lats.push(Math.max(-85, Math.min(85, s + (n - s) * (0.1 + 0.8 * (r / 2)))).toFixed(2));
-      lons.push(Math.max(-180, Math.min(180, w + (e - w) * (0.1 + 0.8 * (c / 3)))).toFixed(2));
-    }
-  }
-  try {
-    var res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',') + '&longitude=' + lons.join(',') + '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation&forecast_days=2&timezone=GMT').then(function(r){ return r.json(); });
-    var arr = Array.isArray(res) ? res : (res && !res.error ? [res] : []);
-    if (arr.length > 0 && arr[0].hourly) {
-      state.gridPoints = arr.map(function(it, i) { return { lat: Number(lats[i]), lon: Number(lons[i]), hourly: it.hourly }; });
-      renderContinuousCanvas();
-      return;
-    }
-  } catch (err) {}
-  if (state.gridPoints.length === 0) state.gridPoints = buildFallbackGrid(state.loc.lat, state.loc.lon);
-  renderContinuousCanvas();
-}
-
-function initMap() {
-  if (typeof L === 'undefined') {
-    var s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
-    s.onload = initMap;
-    document.body.appendChild(s);
-    return;
-  }
-  if (state.map) { state.map.invalidateSize(); fetchMapGrid(); return; }
-
-  var map = L.map('leafMap', { center: [state.loc.lat, state.loc.lon], zoom: 5 });
-  state.streetL = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
-  state.satL = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 });
-
-  // EUMETSAT Live Meteosat Third Generation WMS (Free, No Key, Real-Time Tunisia/Med/Africa/Europe)
-  state.eumetGeoL = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', {
-    layers: 'mtg_fd:rgb_geocolour', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.9, attribution: 'EUMETSAT'
-  });
-  state.eumetIrL = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', {
-    layers: 'mtg_fd:ir105_hrfi', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.72, attribution: 'EUMETSAT'
-  });
-  state.eumetAirL = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', {
-    layers: 'msg_fes:rgb_airmass', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.78, attribution: 'EUMETSAT'
-  });
-  state.eumetRainL = L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms', {
-    layers: 'msg_fes:h60b', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.78, attribution: 'EUMETSAT'
-  });
-
-  state.map = map;
-  if (state.gridPoints.length === 0) state.gridPoints = buildFallbackGrid(state.loc.lat, state.loc.lon);
-
-  fetch('https://api.rainviewer.com/public/weather-maps.json').then(function(r){ return r.json(); }).then(function(rv) {
-    if (rv && rv.radar && rv.radar.past && rv.radar.past.length) {
-      var f = rv.radar.past[rv.radar.past.length - 1];
-      state.radarL = L.tileLayer(rv.host + f.path + '/512/{z}/{x}/{y}/2/1_1.png', { opacity: 0.85, tileSize: 512, zoomOffset: -1, maxNativeZoom: 7, maxZoom: 18 });
-      if (state.mapLayer === 'radar') state.radarL.addTo(map);
-    }
-  }).catch(function(){});
-
-  map.on('moveend', fetchMapGrid);
-  map.on('click', async function(e) {
-    var lat = e.latlng.lat, lng = e.latlng.lng;
-    var probe = document.getElementById('mapProbe');
-    probe.dataset.hasData = '1';
-    probe.textContent = '...';
-    try {
-      var j = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lng.toFixed(3) + '&current=temperature_2m,cloud_cover,precipitation,wind_speed_10m,pressure_msl').then(function(r){ return r.json(); });
-      probe.innerHTML = '<b class="cyan">' + lat.toFixed(2) + '°, ' + lng.toFixed(2) + '°</b> (' + Math.round(j.elevation) + 'm) — <b>' + fmtTC(j.current.temperature_2m) + '</b> · ☁️ ' + j.current.cloud_cover + '% · 💨 ' + fmtW(j.current.wind_speed_10m) + ' · 🌧️ ' + j.current.precipitation + 'mm · ' + Math.round(j.current.pressure_msl) + ' hPa';
-    } catch (err) { probe.textContent = 'Offline'; }
-  });
-
-  window.setMapLayer(state.mapLayer);
-  fetchMapGrid();
-  startWindLoop();
-}
-
-window.setMapLayer = function(l) {
-  state.mapLayer = l;
+window.setMapOverlay = function(o) {
+  state.mapOverlay = o;
   renderLayerMenu();
-  if (!state.map) return;
-  [state.satL, state.eumetGeoL, state.eumetIrL, state.eumetAirL, state.eumetRainL, state.radarL].forEach(function(layer) {
-    if (layer && state.map.hasLayer(layer)) state.map.removeLayer(layer);
-  });
-  if (l === 'sat') {
-    if (state.map.hasLayer(state.streetL)) state.map.removeLayer(state.streetL);
-    state.satL.addTo(state.map);
-    state.eumetGeoL.addTo(state.map);
-  } else {
-    if (!state.map.hasLayer(state.streetL)) state.streetL.addTo(state.map);
-    if (l === 'clouds') state.eumetIrL.addTo(state.map);
-    if (l === 'press') state.eumetAirL.addTo(state.map);
-    if (l === 'radar') { state.eumetRainL.addTo(state.map); if (state.radarL) state.radarL.addTo(state.map); }
-  }
-  renderContinuousCanvas();
+  updateWindyMap();
 };
 
-function interpolateRGB(val, stops) {
-  if (val <= stops[0][0]) return stops[0][1];
-  for (var i = 0; i < stops.length - 1; i++) {
-    var a = stops[i], b = stops[i + 1];
-    if (val <= b[0]) {
-      var k = (val - a[0]) / (b[0] - a[0]);
-      return [Math.round(a[1][0] + k*(b[1][0]-a[1][0])), Math.round(a[1][1] + k*(b[1][1]-a[1][1])), Math.round(a[1][2] + k*(b[1][2]-a[1][2]))];
-    }
-  }
-  return stops[stops.length - 1][1];
+function updateWindyMap() {
+  var frame = document.getElementById('windyFrame');
+  if (!frame) return;
+  var prod = state.mapOverlay === 'radar' ? 'radar' : state.mapOverlay === 'satellite' ? 'satellite' : 'ecmwf';
+  var lvl = state.mapOverlay === 'wind' ? state.windLevel : 'surface';
+  var mTemp = state.tempUnit === 'F' ? '%C2%B0F' : '%C2%B0C';
+  var mWind = state.windUnit === 'ms' ? 'm%2Fs' : state.windUnit === 'kt' ? 'kt' : 'km%2Fh';
+  frame.src = 'https://embed.windy.com/embed2.html?lat=' + state.loc.lat + '&lon=' + state.loc.lon +
+    '&detailLat=' + state.loc.lat + '&detailLon=' + state.loc.lon +
+    '&width=650&height=500&zoom=6&level=' + lvl + '&overlay=' + state.mapOverlay +
+    '&product=' + prod + '&menu=&message=true&marker=true&calendar=now&pressure=true&type=map&location=coordinates&detail=&metricWind=' + mWind + '&metricTemp=' + mTemp + '&radarRange=-1';
 }
-
-var TEMP_STOPS = [[0,[59,130,246]], [10,[6,182,212]], [18,[16,185,129]], [25,[250,204,21]], [32,[249,115,22]], [40,[220,38,38]]];
-
-function renderContinuousCanvas() {
-  var cv = document.getElementById('fxCanvas');
-  if (!cv || !state.map) return;
-  var box = cv.parentElement;
-  if (box && (cv.width !== box.clientWidth || cv.height !== box.clientHeight)) { cv.width = box.clientWidth; cv.height = box.clientHeight; }
-  var w = cv.width, h = cv.height, ctx = cv.getContext('2d');
-  var leg = document.getElementById('mapLegend');
-
-  if (state.mapLayer === 'temp') {
-    var b = state.map.getBounds(), north = b.getNorth(), south = b.getSouth(), west = b.getWest(), east = b.getEast();
-    var idx = Math.min(state.mapTimeIdx, 47);
-    var img = offCtx.createImageData(96, 96), d = img.data;
-    for (var py = 0; py < 96; py++) {
-      var lat = north - (py / 95) * (north - south);
-      for (var px = 0; px < 96; px++) {
-        var lon = west + (px / 95) * (east - west);
-        var sumW = 0, sumV = 0;
-        for (var i = 0; i < state.gridPoints.length; i++) {
-          var gp = state.gridPoints[i], dx = gp.lon - lon, dy = gp.lat - lat;
-          var weight = 1 / (dx*dx + dy*dy + 0.15);
-          sumW += weight;
-          sumV += weight * (gp.hourly.temperature_2m[idx] || 18);
-        }
-        var rgb = interpolateRGB(sumV / Math.max(0.001, sumW), TEMP_STOPS);
-        var p = (py * 96 + px) * 4;
-        d[p] = rgb[0]; d[p+1] = rgb[1]; d[p+2] = rgb[2]; d[p+3] = 155;
-      }
-    }
-    offCtx.putImageData(img, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(offCv, 0, 0, w, h);
-    leg.innerHTML = '<div style="display:flex;justify-content:space-between;"><span>0°</span><span>20°</span><span>40°</span></div><div class="scale-bar"></div>';
-  } else if (state.mapLayer !== 'wind') {
-    ctx.clearRect(0, 0, w, h);
-    leg.textContent = t().layers[state.mapLayer];
-  } else {
-    leg.textContent = t().layers.wind;
-  }
-}
-
-function startWindLoop() {
-  var cv = document.getElementById('fxCanvas'), ctx = cv.getContext('2d');
-  var parts = Array.from({ length: 170 }, function() { return { x: Math.random()*400, y: Math.random()*430, a: Math.random()*65 }; });
-  function tick() {
-    if (state.tab === 'map' && state.map && state.mapLayer === 'wind') {
-      var box = cv.parentElement;
-      if (box && (cv.width !== box.clientWidth || cv.height !== box.clientHeight)) { cv.width = box.clientWidth; cv.height = box.clientHeight; }
-      var w = cv.width, h = cv.height, idx = Math.min(state.mapTimeIdx, 47);
-      if (w > 0 && h > 0) {
-        ctx.globalCompositeOperation = 'destination-in';
-        ctx.fillStyle = 'rgba(0,0,0,0.88)';
-        ctx.fillRect(0, 0, w, h);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = state.windAlt >= 3 ? '#A855F7' : '#0284C7';
-        ctx.lineWidth = 2;
-        parts.forEach(function(p) {
-          var dir = (state.data && state.data.hourly.wind_direction_10m[idx]) || 220;
-          var spd = (state.data && state.data.hourly.wind_speed_10m[idx]) || 15;
-          if (state.gridPoints.length > 0) {
-            var ll = state.map.containerPointToLatLng([p.x, p.y]), best = state.gridPoints[0], minD = 1e9;
-            state.gridPoints.forEach(function(gp) { var d = (gp.lat-ll.lat)*(gp.lat-ll.lat) + (gp.lon-ll.lng)*(gp.lon-ll.lng); if (d < minD) { minD = d; best = gp; } });
-            dir = (best.hourly && best.hourly.wind_direction_10m[idx]) || dir;
-            spd = (best.hourly && best.hourly.wind_speed_10m[idx]) || spd;
-          }
-          var step = Math.max(0.9, (spd / 11) * state.windAlt), rad = (dir + 180) * Math.PI / 180;
-          var nx = p.x + Math.sin(rad) * step, ny = p.y - Math.cos(rad) * step;
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke();
-          p.x = nx; p.y = ny; p.a++;
-          if (p.x < 0 || p.x > w || p.y < 0 || p.y > h || p.a > 65) { p.x = Math.random()*w; p.y = Math.random()*h; p.a = 0; }
-        });
-      }
-    }
-    requestAnimationFrame(tick);
-  }
-  tick();
-}
-
-function updateTimeLabel() {
-  var tm = state.data && state.data.hourly && state.data.hourly.time[state.mapTimeIdx];
-  if (tm) document.getElementById('timeLabel').textContent = tm.replace('T', ' ');
-}
-window.setMapTime = function(v) { state.mapTimeIdx = Number(v); updateTimeLabel(); renderContinuousCanvas(); };
-window.togglePlay = function() {
-  state.playing = !state.playing;
-  document.getElementById('playBtn').textContent = state.playing ? '⏸' : '▶';
-  if (state.playing) {
-    state.playTimer = setInterval(function() {
-      state.mapTimeIdx = (state.mapTimeIdx + 1) % 48;
-      document.getElementById('timeSlider').value = state.mapTimeIdx;
-      updateTimeLabel(); renderContinuousCanvas();
-    }, 650);
-  } else { clearInterval(state.playTimer); }
-};
 
 var sTimer;
 document.getElementById('searchInput').addEventListener('input', function(e) {
@@ -663,10 +421,10 @@ document.getElementById('searchInput').addEventListener('input', function(e) {
   }, 300);
 });
 
-window.pickGeo = function(g) { state.loc = g; document.getElementById('searchResults').classList.add('hidden'); document.getElementById('searchInput').value = ''; renderChrome(); loadWeather(); };
-document.getElementById('worldSelect').onchange = function(e) { if (e.target.value !== '') { state.loc = WORLD_CITIES[Number(e.target.value)]; state.selectedDay = 0; renderChrome(); loadWeather(); } };
-document.getElementById('unitTemp').onchange = function(e) { state.tempUnit = e.target.value; renderAll(); renderContinuousCanvas(); };
-document.getElementById('unitWind').onchange = function(e) { state.windUnit = e.target.value; renderAll(); };
+window.pickGeo = function(g) { state.loc = g; document.getElementById('searchResults').classList.add('hidden'); document.getElementById('searchInput').value = ''; renderChrome(); loadWeather(); if (state.tab === 'map') updateWindyMap(); };
+document.getElementById('worldSelect').onchange = function(e) { if (e.target.value !== '') { state.loc = WORLD_CITIES[Number(e.target.value)]; state.selectedDay = 0; renderChrome(); loadWeather(); if (state.tab === 'map') updateWindyMap(); } };
+document.getElementById('unitTemp').onchange = function(e) { state.tempUnit = e.target.value; renderAll(); if (state.tab === 'map') updateWindyMap(); };
+document.getElementById('unitWind').onchange = function(e) { state.windUnit = e.target.value; renderAll(); if (state.tab === 'map') updateWindyMap(); };
 document.getElementById('langSelect').onchange = function(e) { state.lang = e.target.value; renderChrome(); renderAll(); };
 
 renderChrome();
