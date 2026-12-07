@@ -89,7 +89,6 @@
     <section id="panel-meteogram" class="tab-panel hidden"></section>
     <section id="panel-multimodel" class="tab-panel hidden"></section>
 
-    <!-- LIVE ANIMATED WINDY MAPS -->
     <section id="panel-map" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:10px;">
       <div id="layerMenu" class="scroll-x"></div>
       <div id="windAltBar" class="card hidden" style="padding:8px 12px;display:flex;align-items:center;gap:6px;font-size:12px;"></div>
@@ -168,16 +167,16 @@ var I18N = {
 
 var state = {
   lang:'fr', tab:'weather', loc:TN_CITIES[0], tempUnit:'C', windUnit:'kmh',
-  daysShown:7, selectedDay:0, hourStep:3, data:null, mm:null,
+  daysShown:7, selectedDay:0, hourStep:3, data:null, mm:null, searchList:[],
   mapOverlay:'wind', windLevel:'surface'
 };
 
 function t() { return I18N[state.lang]; }
 function locName(l) { return typeof l.name === 'string' ? l.name : (l.name[state.lang] || l.name.fr); }
-function fmtT(c) { return state.tempUnit === 'F' ? Math.round(c * 9 / 5 + 32) + '°' : Math.round(c) + '°'; }
-function fmtTC(c) { return state.tempUnit === 'F' ? Math.round(c * 9 / 5 + 32) + '°F' : Math.round(c) + '°C'; }
-function fmtW(k) { return state.windUnit === 'ms' ? (k / 3.6).toFixed(1) + ' m/s' : state.windUnit === 'kt' ? Math.round(k * 0.54) + ' kt' : Math.round(k) + ' km/h'; }
-function compass(d) { return ['N','NE','E','SE','S','SW','W','NW'][Math.round((d % 360) / 45) % 8]; }
+function fmtT(c) { return state.tempUnit === 'F' ? Math.round((c || 0) * 9 / 5 + 32) + '°' : Math.round(c || 0) + '°'; }
+function fmtTC(c) { return state.tempUnit === 'F' ? Math.round((c || 0) * 9 / 5 + 32) + '°F' : Math.round(c || 0) + '°C'; }
+function fmtW(k) { var v = k || 0; return state.windUnit === 'ms' ? (v / 3.6).toFixed(1) + ' m/s' : state.windUnit === 'kt' ? Math.round(v * 0.54) + ' kt' : Math.round(v) + ' km/h'; }
+function compass(d) { return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((d || 0) % 360) / 45) % 8]; }
 function wmoIcon(c) { return c === 0 ? '☀️' : c <= 2 ? '⛅' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 || (c >= 80 && c <= 82) ? '🌧️' : c <= 77 ? '❄️' : '⛈️'; }
 
 function tempHex(c) {
@@ -234,27 +233,27 @@ async function loadWeather() {
 }
 
 function renderAll() {
-  if (!state.data) return;
+  if (!state.data || !state.data.current) return;
   var c = state.data.current;
   document.getElementById('heroCard').innerHTML =
     '<div style="display:flex;align-items:center;gap:14px;">' +
       '<div style="font-size:48px;">' + wmoIcon(c.weather_code) + '</div>' +
       '<div>' +
-        '<div class="cyan" style="font-size:12px;font-weight:700;">' + locName(state.loc) + ' · ' + Math.round(state.data.elevation) + 'm</div>' +
+        '<div class="cyan" style="font-size:12px;font-weight:700;">' + locName(state.loc) + ' · ' + Math.round(state.data.elevation || 0) + 'm</div>' +
         '<div class="tabular" style="font-size:42px;font-weight:900;line-height:1.05;color:' + tempHex(c.temperature_2m) + ';">' + fmtTC(c.temperature_2m) + '</div>' +
       '</div>' +
     '</div>' +
     '<div class="grid4 tabular">' +
       '<div class="stat"><div class="muted">' + t().feels + '</div><div style="font-weight:700;margin-top:2px;">' + fmtTC(c.apparent_temperature) + '</div></div>' +
       '<div class="stat"><div class="muted">' + t().wind + '</div><div style="font-weight:700;margin-top:2px;">' + fmtW(c.wind_speed_10m) + ' / ' + fmtW(c.wind_gusts_10m) + ' ' + compass(c.wind_direction_10m) + '</div></div>' +
-      '<div class="stat"><div class="muted">' + t().hum + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.relative_humidity_2m) + '%</div></div>' +
-      '<div class="stat"><div class="muted">' + t().press + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.pressure_msl) + ' hPa</div></div>' +
+      '<div class="stat"><div class="muted">' + t().hum + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.relative_humidity_2m || 0) + '%</div></div>' +
+      '<div class="stat"><div class="muted">' + t().press + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(c.pressure_msl || 1013) + ' hPa</div></div>' +
     '</div>';
   renderWeatherTab(); renderMeteogram(); renderMultiModel(); renderTech();
 }
 
 function renderWeatherTab() {
-  var d = state.data.daily, h = state.data.hourly, days = state.daysShown;
+  var d = state.data.daily, h = state.data.hourly, days = Math.min(state.daysShown, d.time.length);
   var gMin = Math.min.apply(null, d.temperature_2m_min.slice(0, days));
   var gMax = Math.max.apply(null, d.temperature_2m_max.slice(0, days));
   var span = Math.max(1, gMax - gMin);
@@ -267,7 +266,8 @@ function renderWeatherTab() {
     var label = i === 0 ? t().today : i === 1 ? t().tomorrow : new Date(d.time[i] + 'T12:00:00').toLocaleDateString(state.lang === 'ar' ? 'ar-TN' : state.lang === 'en' ? 'en-US' : 'fr-FR', { weekday: 'short', day: 'numeric' });
     var leftPct = ((d.temperature_2m_min[i] - gMin) / span) * 100;
     var widthPct = Math.max(10, ((d.temperature_2m_max[i] - d.temperature_2m_min[i]) / span) * 100);
-    var sunTxt = (d.sunrise[i] || '').slice(11,16) + '→' + (d.sunset[i] || '').slice(11,16);
+    var sunTxt = (d.sunrise && d.sunrise[i] ? d.sunrise[i].slice(11,16) : '--') + '→' + (d.sunset && d.sunset[i] ? d.sunset[i].slice(11,16) : '--');
+    var pSum = d.precipitation_sum[i] || 0;
     var segs = [1,2,3,4,5].map(function(n) { return '<span class="pred-seg" style="background:' + (n <= pred ? predColor : '#1E293B') + ';"></span>'; }).join('');
 
     listHtml += '<button onclick="state.selectedDay=' + i + ';renderWeatherTab()" class="day-card ' + (sel ? 'active' : '') + '">' +
@@ -284,7 +284,7 @@ function renderWeatherTab() {
         '</div>' +
       '</div>' +
       '<div class="tabular" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid rgba(51,65,85,0.45);font-size:11px;color:#CBD5E1;width:100%;">' +
-        '<span>💧 <b class="cyan">' + d.precipitation_sum[i].toFixed(1) + 'mm</b> (' + (d.precipitation_probability_max[i] || 0) + '%)</span>' +
+        '<span>💧 <b class="cyan">' + pSum.toFixed(1) + 'mm</b> (' + (d.precipitation_probability_max[i] || 0) + '%)</span>' +
         '<span>💨 <b>' + fmtW(d.wind_speed_10m_max[i]) + '</b> / ' + fmtW(d.wind_gusts_10m_max[i] || d.wind_speed_10m_max[i]) + ' ' + compass(d.wind_direction_10m_dominant[i] || 0) + '</span>' +
         '<span>☀️ ' + sunTxt + ' · UV ' + Math.round(d.uv_index_max[i] || 0) + '</span>' +
         '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="muted">' + t().pred + '</span><span class="pred-bars">' + segs + '</span></span>' +
@@ -295,16 +295,17 @@ function renderWeatherTab() {
   var selDate = d.time[state.selectedDay], rows = '';
   h.time.forEach(function(tm, idx) {
     if (tm.indexOf(selDate) === 0 && idx % state.hourStep === 0) {
+      var hrRain = h.precipitation[idx] || 0;
       rows += '<tr>' +
         '<td style="font-family:monospace;font-weight:700;">' + tm.slice(11,16) + '</td>' +
         '<td style="font-size:16px;">' + wmoIcon(h.weather_code[idx]) + '</td>' +
         '<td style="font-weight:800;color:' + tempHex(h.temperature_2m[idx]) + ';">' + fmtT(h.temperature_2m[idx]) + '</td>' +
         '<td class="muted">' + fmtT(h.apparent_temperature[idx]) + '</td>' +
-        '<td class="cyan">' + h.precipitation[idx].toFixed(1) + 'mm (' + h.precipitation_probability[idx] + '%)</td>' +
+        '<td class="cyan">' + hrRain.toFixed(1) + 'mm (' + (h.precipitation_probability[idx] || 0) + '%)</td>' +
         '<td>' + fmtW(h.wind_speed_10m[idx]) + ' / ' + fmtW(h.wind_gusts_10m[idx]) + ' ' + compass(h.wind_direction_10m[idx]) + '</td>' +
-        '<td>' + h.cloud_cover[idx] + '%</td>' +
-        '<td>' + h.relative_humidity_2m[idx] + '%</td>' +
-        '<td>' + Math.round(h.pressure_msl[idx]) + '</td>' +
+        '<td>' + (h.cloud_cover[idx] || 0) + '%</td>' +
+        '<td>' + (h.relative_humidity_2m[idx] || 0) + '%</td>' +
+        '<td>' + Math.round(h.pressure_msl[idx] || 1013) + '</td>' +
       '</tr>';
     }
   });
@@ -323,9 +324,9 @@ function renderWeatherTab() {
 }
 
 function renderMeteogram() {
-  var h = state.data.hourly, N = 72, W = 720, H = 230, pL = 36, pB = 24, pT = 18;
+  var h = state.data.hourly, N = Math.min(72, h.temperature_2m.length), W = 720, H = 230, pL = 36, pB = 24, pT = 18;
   var temps = h.temperature_2m.slice(0, N), minT = Math.min.apply(null, temps) - 2, maxT = Math.max.apply(null, temps) + 2;
-  var x = function(i) { return pL + (i / (N - 1)) * (W - pL - 10); };
+  var x = function(i) { return pL + (i / Math.max(1, N - 1)) * (W - pL - 10); };
   var y = function(v) { return pT + (H - pT - pB) - ((v - minT) / Math.max(1, maxT - minT)) * (H - pT - pB); };
   var tPath = temps.map(function(v, i) { return (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ',' + y(v).toFixed(1); }).join(' ');
   var bars = h.precipitation.slice(0, N).map(function(p, i) { return p > 0 ? '<rect x="' + (x(i)-2) + '" y="' + (H-pB-Math.min(60,p*12)) + '" width="4" height="' + Math.min(60,p*12) + '" fill="#00A8E8"/>' : ''; }).join('');
@@ -359,16 +360,20 @@ function renderMultiModel() {
 
 function renderTech() {
   var h = state.data.hourly, c = state.data.current;
-  var metar = 'METAR ' + locName(state.loc).slice(0,4).toUpperCase() + ' ' + String(Math.round(c.wind_direction_10m/10)*10).padStart(3,'0') + String(Math.round(c.wind_speed_10m*0.54)).padStart(2,'0') + 'KT ' + (h.visibility[0]>=10000?9999:Math.round(h.visibility[0])) + ' Q' + Math.round(c.pressure_msl);
+  var visM = (h.visibility && h.visibility[0] != null) ? h.visibility[0] : 10000;
+  var soilT = (h.soil_temperature_0cm && h.soil_temperature_0cm[0] != null) ? h.soil_temperature_0cm[0] : c.temperature_2m;
+  var soilM = (h.soil_moisture_0_to_1cm && h.soil_moisture_0_to_1cm[0] != null) ? h.soil_moisture_0_to_1cm[0] : 0.25;
+  var et0 = (h.et0_fao_evapotranspiration && h.et0_fao_evapotranspiration[0] != null) ? h.et0_fao_evapotranspiration[0] : 0.1;
+  var uvMax = (state.data.daily.uv_index_max && state.data.daily.uv_index_max[0] != null) ? state.data.daily.uv_index_max[0] : 0;
+  var metar = 'METAR ' + locName(state.loc).slice(0,4).toUpperCase() + ' ' + String(Math.round((c.wind_direction_10m||0)/10)*10).padStart(3,'0') + String(Math.round((c.wind_speed_10m||0)*0.54)).padStart(2,'0') + 'KT ' + (visM>=10000?9999:Math.round(visM)) + ' Q' + Math.round(c.pressure_msl||1013);
   document.getElementById('panel-tech').innerHTML = '<div class="card" dir="ltr" style="font-family:monospace;font-size:12px;color:#6EE7B7;"><div class="muted" style="margin-bottom:4px;">' + t().metar + '</div>' + metar + '</div>' +
     '<div class="grid4 tabular">' +
-    '<div class="stat"><div class="muted">' + t().vis + '</div><div style="font-weight:700;margin-top:2px;">' + (h.visibility[0]/1000).toFixed(1) + ' km</div></div>' +
-    '<div class="stat"><div class="muted">' + t().soilT + '</div><div style="font-weight:700;margin-top:2px;">' + fmtTC(h.soil_temperature_0cm[0] != null ? h.soil_temperature_0cm[0] : c.temperature_2m) + '</div></div>' +
-    '<div class="stat"><div class="muted">' + t().soilM + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round((h.soil_moisture_0_to_1cm[0] || 0.25)*100) + '%</div></div>' +
-    '<div class="stat"><div class="muted">' + t().et0 + '</div><div style="font-weight:700;margin-top:2px;">' + (h.et0_fao_evapotranspiration[0] || 0.1).toFixed(2) + ' mm · UV ' + Math.round(state.data.daily.uv_index_max[0] || 0) + '</div></div></div>';
+    '<div class="stat"><div class="muted">' + t().vis + '</div><div style="font-weight:700;margin-top:2px;">' + (visM/1000).toFixed(1) + ' km</div></div>' +
+    '<div class="stat"><div class="muted">' + t().soilT + '</div><div style="font-weight:700;margin-top:2px;">' + fmtTC(soilT) + '</div></div>' +
+    '<div class="stat"><div class="muted">' + t().soilM + '</div><div style="font-weight:700;margin-top:2px;">' + Math.round(soilM*100) + '%</div></div>' +
+    '<div class="stat"><div class="muted">' + t().et0 + '</div><div style="font-weight:700;margin-top:2px;">' + et0.toFixed(2) + ' mm · UV ' + Math.round(uvMax) + '</div></div></div>';
 }
 
-// === LIVE ANIMATED WEATHER MAPS (WINDY EMBED ENGINE — ECMWF / RADAR / SATELLITE) ===
 function renderLayerMenu() {
   var keys = ['wind','satellite','radar','temp','clouds','rain','pressure','waves'];
   var el = document.getElementById('layerMenu');
@@ -400,10 +405,10 @@ function updateWindyMap() {
   var lvl = state.mapOverlay === 'wind' ? state.windLevel : 'surface';
   var mTemp = state.tempUnit === 'F' ? '%C2%B0F' : '%C2%B0C';
   var mWind = state.windUnit === 'ms' ? 'm%2Fs' : state.windUnit === 'kt' ? 'kt' : 'km%2Fh';
-  frame.src = 'https://embed.windy.com/embed2.html?lat=' + state.loc.lat + '&lon=' + state.loc.lon +
-    '&detailLat=' + state.loc.lat + '&detailLon=' + state.loc.lon +
-    '&width=650&height=500&zoom=6&level=' + lvl + '&overlay=' + state.mapOverlay +
-    '&product=' + prod + '&menu=&message=true&marker=true&calendar=now&pressure=true&type=map&location=coordinates&detail=&metricWind=' + mWind + '&metricTemp=' + mTemp + '&radarRange=-1';
+  var usePress = (state.mapOverlay !== 'satellite' && state.mapOverlay !== 'radar') ? '&pressure=true' : '';
+  frame.src = 'https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=' + mTemp + '&metricWind=' + mWind +
+    '&zoom=6&overlay=' + state.mapOverlay + '&product=' + prod + '&level=' + lvl +
+    '&lat=' + state.loc.lat + '&lon=' + state.loc.lon + '&message=true' + usePress;
 }
 
 var sTimer;
@@ -414,14 +419,23 @@ document.getElementById('searchInput').addEventListener('input', function(e) {
   sTimer = setTimeout(async function() {
     var r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=6&language=' + state.lang).then(function(x){ return x.json(); }).catch(function(){ return {}; });
     if (!r.results) { box.classList.add('hidden'); return; }
-    box.innerHTML = r.results.map(function(g) {
-      return '<button class="search-item" onclick=\'pickGeo(' + JSON.stringify({ name:g.name, lat:g.latitude, lon:g.longitude }) + ')\'><b>' + g.name + '</b> (' + (g.country||'') + ')</button>';
+    state.searchList = r.results.map(function(g) { return { name:g.name, country:g.country||'', lat:g.latitude, lon:g.longitude }; });
+    box.innerHTML = state.searchList.map(function(g, idx) {
+      return '<button class="search-item" onclick="pickGeoIdx(' + idx + ')"><b>' + g.name + '</b> (' + g.country + ')</button>';
     }).join('');
     box.classList.remove('hidden');
   }, 300);
 });
 
-window.pickGeo = function(g) { state.loc = g; document.getElementById('searchResults').classList.add('hidden'); document.getElementById('searchInput').value = ''; renderChrome(); loadWeather(); if (state.tab === 'map') updateWindyMap(); };
+window.pickGeoIdx = function(idx) {
+  var g = state.searchList[idx];
+  if (!g) return;
+  state.loc = g;
+  document.getElementById('searchResults').classList.add('hidden');
+  document.getElementById('searchInput').value = '';
+  renderChrome(); loadWeather();
+  if (state.tab === 'map') updateWindyMap();
+};
 document.getElementById('worldSelect').onchange = function(e) { if (e.target.value !== '') { state.loc = WORLD_CITIES[Number(e.target.value)]; state.selectedDay = 0; renderChrome(); loadWeather(); if (state.tab === 'map') updateWindyMap(); } };
 document.getElementById('unitTemp').onchange = function(e) { state.tempUnit = e.target.value; renderAll(); if (state.tab === 'map') updateWindyMap(); };
 document.getElementById('unitWind').onchange = function(e) { state.windUnit = e.target.value; renderAll(); if (state.tab === 'map') updateWindyMap(); };
